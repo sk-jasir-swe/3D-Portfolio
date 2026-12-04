@@ -30,7 +30,7 @@ const DEFAULT_DESCRIPTION =
   "Official portfolio of Sk Jasir (skjasirswe) — Full-Stack Developer & Software Engineer building production Next.js, TypeScript, MongoDB web applications and interactive Three.js / WebGL experiences.";
 
 const DEFAULT_GOOGLE_VERIFICATION =
-  "4_m88957FrqjOWUEO7pD0Kf0XeKZpLGdy7Ge9uVD7GM";
+  "l5-psUT92CEUUWqNLvhn-6zh33jmJD1FoNG1VkaFbmo";
 
 const googleVerification =
   (
