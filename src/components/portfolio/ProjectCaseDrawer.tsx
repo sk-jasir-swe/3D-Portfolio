@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -462,11 +463,19 @@ export function ProjectCaseDrawer({
             {/* Sticky Bottom Bar */}
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface-solid)]/95 backdrop-blur-xl px-5 py-4 sm:px-8">
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/projects/${project.slug}`}
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-4 py-2 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <span>Full Page</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
                 {project.liveUrl && (
                   <a
                     href={project.liveUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     onClick={trackDemoClick}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] px-4 py-2 text-xs font-medium transition-colors hover:bg-[var(--ink)] hover:text-[var(--surface)]"
                   >
@@ -478,7 +487,7 @@ export function ProjectCaseDrawer({
                   <a
                     href={project.repoUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-4 py-2 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
                   >
                     <Github className="h-3.5 w-3.5" />

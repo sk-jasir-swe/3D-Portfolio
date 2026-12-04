@@ -27,8 +27,8 @@ A bespoke full-stack 3D portfolio engineered with **Next.js (App Router)**, **Re
    ```
    Edit `.env.local`:
    - `MONGODB_URI`: Your MongoDB Atlas or local MongoDB connection URI. *(When left empty, the app automatically uses a local JSON & file preview store in `data/` so you can test everything immediately, then switches seamlessly to MongoDB as soon as `MONGODB_URI` is set.)*
-   - `ADMIN_EMAIL`: Admin login email (default in dev: `admin@skjasir.dev`)
-   - `ADMIN_PASSWORD`: Admin login passphrase (default in dev: `jasir-studio-admin`)
+   - `ADMIN_EMAIL`: Admin login email 
+   - `ADMIN_PASSWORD`: Admin login passphrase 
    - `ADMIN_SESSION_SECRET`: Long random string used to sign admin session cookies.
 
 3. Start the development server:

@@ -298,6 +298,36 @@ export async function listProjects(opts?: {
   });
 }
 
+export async function getProjectBySlug(
+  slug: string,
+  opts?: { includeDrafts?: boolean }
+): Promise<ProjectRecord | null> {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanSlug) return null;
+  const includeDrafts = opts?.includeDrafts ?? false;
+
+  if (await tryMongo()) {
+    const count = await ProjectModel.countDocuments();
+    if (count === 0) {
+      await ProjectModel.insertMany(
+        SEED_PROJECTS.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest)
+      );
+    }
+    const filter = includeDrafts
+      ? { slug: cleanSlug }
+      : { slug: cleanSlug, published: true };
+    const doc = await ProjectModel.findOne(filter).lean<IProjectDoc | null>();
+    return doc ? serializeProject(doc) : null;
+  }
+
+  const store = await ensureLocalStore();
+  const found = store.projects.find(
+    (p) =>
+      p.slug.toLowerCase() === cleanSlug && (includeDrafts || p.published)
+  );
+  return found ?? null;
+}
+
 export type CreateProjectInput = Omit<
   ProjectRecord,
   "id" | "slug" | "views" | "pulses" | "demoClicks" | "createdAt" | "updatedAt"

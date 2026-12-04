@@ -81,7 +81,8 @@ export function SpatialHeader({
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleBrandClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleBrandClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const cx = rect.left + rect.width * 0.5;
     const cy = rect.top + rect.height * 0.5;
@@ -100,10 +101,10 @@ export function SpatialHeader({
     <header className="fixed inset-x-0 top-0 z-40 px-4 py-3.5 sm:px-6 md:px-10 md:py-5">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3">
         {/* Machined 3D Brand Plaque */}
-        <button
-          type="button"
+        <a
+          href="#top"
           onClick={handleBrandClick}
-          aria-label={profile.name}
+          aria-label={`${profile.name} — Back to top`}
           className="brand-plaque-3d inline-flex items-center rounded-full px-4 py-2 sm:px-5 cursor-pointer"
         >
           {pulseKey > 0 && (
@@ -157,7 +158,7 @@ export function SpatialHeader({
               );
             })}
           </span>
-        </button>
+        </a>
 
         {/* Center Floating Hardware Nav with Live Scroll-Tracked Active Pill */}
         <nav
@@ -167,10 +168,11 @@ export function SpatialHeader({
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => {
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
                   playDetentTick();
                   scrollToSection(item.id);
                 }}
@@ -188,7 +190,7 @@ export function SpatialHeader({
                   />
                 )}
                 <span className="relative z-10">{item.label}</span>
-              </button>
+              </a>
             );
           })}
         </nav>

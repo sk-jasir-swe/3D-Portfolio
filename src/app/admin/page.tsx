@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminStudio } from "@/components/admin/AdminStudio";
 
 export const metadata: Metadata = {
-  title: "Studio Admin Console — Sk Jasir",
+  title: "Studio Admin Console",
   robots: { index: false, follow: false },
 };
 

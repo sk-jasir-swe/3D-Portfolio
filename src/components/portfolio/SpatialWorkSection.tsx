@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -46,7 +47,9 @@ function ProjectVisual({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={project.coverImage}
-          alt={project.title}
+          alt={`${project.title} — ${project.subtitle || project.category} project preview`}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           draggable={false}
         />
@@ -196,7 +199,15 @@ export function SpatialWorkSection({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/projects"
+              className="spatial-glass inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+            >
+              <span>All Case Studies</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+
             {/* Stage / Grid Toggle */}
             <div className="spatial-glass inline-flex rounded-full border p-1">
               <button
@@ -387,9 +398,15 @@ export function SpatialWorkSection({
                           )}
                         </div>
 
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] transition-colors group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-ink)]">
+                        <Link
+                          href={`/projects/${proj.slug}`}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Read ${proj.title} full case study`}
+                          title={`Open ${proj.title} case study page`}
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] transition-colors group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-ink)]"
+                        >
                           <ArrowUpRight className="h-4 w-4" />
-                        </div>
+                        </Link>
                       </div>
 
                       <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-[var(--ink-muted)]">
@@ -416,7 +433,7 @@ export function SpatialWorkSection({
                             <a
                               href={proj.repoUrl}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               aria-label={`${proj.title} source code`}
                               className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
                             >
@@ -427,7 +444,7 @@ export function SpatialWorkSection({
                             <a
                               href={proj.liveUrl}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               aria-label={`${proj.title} live demo`}
                               className="text-[var(--ink-muted)] hover:text-[var(--accent)]"
                             >
@@ -511,7 +528,14 @@ export function SpatialWorkSection({
                       <h3 className="font-display text-xl font-bold text-[var(--ink)] sm:text-2xl">
                         {proj.title}
                       </h3>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent)]" />
+                      <Link
+                        href={`/projects/${proj.slug}`}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Read ${proj.title} full case study`}
+                        className="shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent)]"
+                      >
+                        <ArrowUpRight className="h-4 w-4" />
+                      </Link>
                     </div>
                     <p className="mt-2 line-clamp-2 text-sm text-[var(--ink-muted)]">
                       {proj.summary}

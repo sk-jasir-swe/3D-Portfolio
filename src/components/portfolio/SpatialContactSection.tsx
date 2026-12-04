@@ -599,7 +599,7 @@ export function SpatialContactSection({
                         key={item.label}
                         href={item.url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="me noopener noreferrer"
                         className="group flex items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface-solid)]/60 px-4 py-3 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--line-strong)]"
                       >
                         <span>{item.label}</span>

@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Space_Grotesk, Syne } from "next/font/google";
+import { SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const syne = Syne({
@@ -23,10 +24,93 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const DEFAULT_TITLE = "Sk Jasir — Full-Stack Developer & Interactive 3D Engineer";
+const DEFAULT_DESCRIPTION =
+  "Portfolio of Sk Jasir (skjasirswe) — Full-Stack Software Engineer building production Next.js, TypeScript, MongoDB web applications and real-time Three.js / WebGL interactive experiences.";
+
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+const bingVerification =
+  process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() || undefined;
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "dark light",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#050608" },
+    { media: "(prefers-color-scheme: light)", color: "#eceae4" },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: "Sk Jasir — Full-Stack Developer & Interactive 3D Engineer",
-  description:
-    "Interactive 3D portfolio of Sk Jasir — Full-Stack Developer building Next.js, TypeScript, MongoDB applications and real-time WebGL experiences.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: "%s | Sk Jasir",
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: "Sk Jasir Portfolio",
+  authors: [{ name: "Sk Jasir", url: SITE_URL }],
+  creator: "Sk Jasir",
+  publisher: "Sk Jasir",
+  category: "technology",
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  keywords: [
+    "Sk Jasir",
+    "skjasirswe",
+    "Sk Jasir portfolio",
+    "Full-Stack Developer",
+    "Software Engineer",
+    "Next.js Developer",
+    "React Developer",
+    "TypeScript Engineer",
+    "MongoDB Developer",
+    "Three.js",
+    "WebGL",
+    "Interactive 3D Portfolio",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: SITE_URL,
+    siteName: "Sk Jasir — Software Engineer & 3D Developer",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    creator: "@skjasir",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    nocache: false,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  ...(googleVerification || bingVerification
+    ? {
+        verification: {
+          ...(googleVerification ? { google: googleVerification } : {}),
+          ...(bingVerification
+            ? { other: { "msvalidate.01": bingVerification } }
+            : {}),
+        },
+      }
+    : {}),
 };
 
 export default function RootLayout({

@@ -50,7 +50,7 @@ export function HeroStage({
           className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]"
         >
           <span className="font-mono uppercase tracking-[0.14em]">
-            {profile.role} · {profile.location}
+            {profile.name} · {profile.role} · {profile.location}
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em]">
             <Hand className="h-3.5 w-3.5 text-[var(--accent)]" />
@@ -116,9 +116,10 @@ export function HeroStage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
+            <a
+              href="#work"
+              onClick={(e) => {
+                e.preventDefault();
                 playDetentTick();
                 document
                   .getElementById("work")
@@ -128,7 +129,7 @@ export function HeroStage({
             >
               <span>See Selected Work</span>
               <ArrowDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" />
-            </button>
+            </a>
 
             <MagneticButton strength={6}>
               <button

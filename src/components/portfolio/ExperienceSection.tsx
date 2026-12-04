@@ -38,7 +38,7 @@ export function ExperienceSection({ profile }: { profile: ProfileRecord }) {
             <a
               href={profile.resumeUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               onClick={() => playMechanicalClick()}
               className="hardware-bezel-3d hardware-bezel-3d-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-[var(--ink)] cursor-pointer"
             >

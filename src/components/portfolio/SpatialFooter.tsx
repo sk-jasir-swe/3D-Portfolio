@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { ArrowUp } from "lucide-react";
 import type { ProfileRecord } from "@/types/portfolio";
 import { playDetentTick } from "@/lib/sound-engine";
@@ -23,6 +24,12 @@ export function SpatialFooter({ profile }: { profile: ProfileRecord }) {
     return () => clearInterval(id);
   }, []);
 
+  const socialLinks = [
+    { label: "GitHub", url: profile.githubUrl },
+    { label: "LinkedIn", url: profile.linkedinUrl },
+    { label: "X", url: profile.xUrl },
+  ].filter((item) => Boolean(item.url));
+
   return (
     <footer className="relative z-10 px-4 pb-24 pt-12 sm:px-6 md:px-10 md:pb-24">
       <div className="mx-auto max-w-[1600px]">
@@ -36,6 +43,47 @@ export function SpatialFooter({ profile }: { profile: ProfileRecord }) {
                 © {new Date().getFullYear()} {profile.name} · Built with Next.js,
                 TypeScript, Three.js &amp; MongoDB
               </p>
+
+              <nav
+                aria-label="Footer navigation"
+                className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[var(--ink-muted)]"
+              >
+                <Link
+                  href="/projects"
+                  className="transition-colors hover:text-[var(--ink)]"
+                >
+                  Projects
+                </Link>
+                <a
+                  href="#playground"
+                  className="transition-colors hover:text-[var(--ink)]"
+                >
+                  Stack &amp; Lab
+                </a>
+                <a
+                  href="#journey"
+                  className="transition-colors hover:text-[var(--ink)]"
+                >
+                  Experience
+                </a>
+                <a
+                  href="#contact"
+                  className="transition-colors hover:text-[var(--ink)]"
+                >
+                  Contact
+                </a>
+                {socialLinks.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.url}
+                    target="_blank"
+                    rel="me noopener noreferrer"
+                    className="transition-colors hover:text-[var(--accent)]"
+                  >
+                    {social.label}
+                  </a>
+                ))}
+              </nav>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
