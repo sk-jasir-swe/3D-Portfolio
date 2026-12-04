@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   Command,
@@ -49,28 +48,37 @@ export function SpatialHeader({
   const [pulseKey, setPulseKey] = useState(0);
   const [activeSection, setActiveSection] = useState<NavSectionId | null>(null);
 
+  // Use IntersectionObserver instead of scroll-time getBoundingClientRect (zero forced reflows)
   useEffect(() => {
-    const updateActive = () => {
-      const triggerY = window.innerHeight * 0.38;
-      let current: NavSectionId | null = null;
-      for (const item of NAV_ITEMS) {
-        const el = document.getElementById(item.id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= triggerY && rect.bottom > 120) {
-          current = item.id;
-        }
-      }
-      setActiveSection(current);
-    };
+    if (typeof IntersectionObserver === "undefined") return;
 
-    updateActive();
-    window.addEventListener("scroll", updateActive, { passive: true });
-    window.addEventListener("resize", updateActive, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", updateActive);
-      window.removeEventListener("resize", updateActive);
-    };
+    const visibleMap = new Map<NavSectionId, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id as NavSectionId;
+          visibleMap.set(id, entry.isIntersecting);
+        }
+        let next: NavSectionId | null = null;
+        for (const item of NAV_ITEMS) {
+          if (visibleMap.get(item.id)) {
+            next = item.id;
+          }
+        }
+        setActiveSection(next);
+      },
+      {
+        rootMargin: "-35% 0px -55% 0px",
+        threshold: 0,
+      }
+    );
+
+    for (const item of NAV_ITEMS) {
+      const el = document.getElementById(item.id);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
   }, []);
 
   const scrollToSection = (id: string) => {
@@ -176,19 +184,12 @@ export function SpatialHeader({
                   playDetentTick();
                   scrollToSection(item.id);
                 }}
-                className={`relative rounded-full px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`relative rounded-full px-4 py-1.5 text-xs font-medium transition-colors duration-200 cursor-pointer ${
                   isActive
-                    ? "text-[var(--surface)]"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
                     : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 }`}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="header-active-nav"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--ink)]"
-                  />
-                )}
                 <span className="relative z-10">{item.label}</span>
               </a>
             );
@@ -220,7 +221,9 @@ export function SpatialHeader({
             aria-label={soundOn ? "Mute tactile audio" : "Enable tactile audio"}
             aria-pressed={soundOn}
             className={`hardware-bezel-3d hardware-bezel-3d-btn inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer sm:h-10 sm:w-10 ${
-              soundOn ? "text-[var(--accent)]" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              soundOn
+                ? "text-[var(--accent)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
           >
             {soundOn ? (

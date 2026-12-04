@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { createProject, listProjects } from "@/lib/store";
 import { createProjectSchema } from "@/lib/validators";
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
     }
 
     const project = await createProject(parsed.data);
+    revalidatePath("/");
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${project.slug}`);
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ project }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/projects]", err);

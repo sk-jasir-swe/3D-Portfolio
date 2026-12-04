@@ -99,7 +99,7 @@ export function TimezoneOverlapWidget() {
 
   if (!snap) {
     return (
-      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-solid)]/60 p-4 font-mono text-[11px] text-[var(--ink-subtle)]">
+      <div className="flex min-h-[206px] items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-solid)]/60 p-4 font-mono text-[11px] text-[var(--ink-subtle)]">
         Syncing live timezone overlap...
       </div>
     );

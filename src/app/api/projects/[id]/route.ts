@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { deleteProject, updateProject } from "@/lib/store";
 import { updateProjectSchema } from "@/lib/validators";
@@ -30,6 +31,10 @@ export async function PATCH(
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
+    revalidatePath("/");
+    revalidatePath("/projects");
+    revalidatePath("/projects/[slug]", "page");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ project });
   } catch (err) {
     console.error("[PATCH /api/projects/[id]]", err);
@@ -55,6 +60,10 @@ export async function DELETE(
     if (!ok) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
+    revalidatePath("/");
+    revalidatePath("/projects");
+    revalidatePath("/projects/[slug]", "page");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[DELETE /api/projects/[id]]", err);

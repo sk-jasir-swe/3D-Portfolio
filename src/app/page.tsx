@@ -14,7 +14,7 @@ import {
 } from "@/lib/seo";
 import { PortfolioShell } from "@/components/portfolio/PortfolioShell";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const [profile, projects] = await Promise.all([
@@ -22,11 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
     getCachedPublishedProjects(),
   ]);
 
-  const title = `${profile.name} — ${profile.role} & Interactive 3D Engineer`;
-  const description =
-    profile.tagline ||
-    profile.bio ||
-    `Interactive portfolio of ${profile.name} — Full-Stack Developer building Next.js, TypeScript, MongoDB applications and real-time Three.js WebGL experiences.`;
+  const title = `${profile.name} — ${profile.role} Portfolio | Software & 3D Web Engineer`;
+  const tagline = (profile.tagline || profile.bio || "").trim();
+  const baseIntro = `Official portfolio of ${profile.name} (skjasirswe) — ${profile.role}.`;
+  const description = tagline
+    ? `${baseIntro} ${tagline}`.slice(0, 165)
+    : `${baseIntro} Building production Next.js, TypeScript, MongoDB applications and interactive Three.js WebGL experiences.`;
   const keywords = buildPortfolioKeywords(profile, projects);
   const twitterHandle = extractTwitterHandle(profile.xUrl);
 
@@ -43,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       locale: "en_US",
       url: SITE_URL,
-      siteName: `${profile.name} — ${profile.role}`,
+      siteName: `${profile.name} Portfolio`,
       title,
       description,
     },

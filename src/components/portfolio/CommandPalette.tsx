@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   Box,
@@ -424,7 +423,7 @@ export function CommandPalette({
     el?.scrollIntoView({ block: "nearest" });
   }, [safeIdx]);
 
-  if (!mounted) return null;
+  if (!mounted || !open) return null;
 
   const grouped: Array<{
     group: PaletteCommand["group"];
@@ -437,28 +436,18 @@ export function CommandPalette({
   });
 
   return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          data-interactive="true"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          onClick={onClose}
-          className="fixed inset-0 z-[140] flex items-start justify-center bg-black/65 px-4 pt-[12vh] backdrop-blur-md"
-        >
-          <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Command Palette"
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface-solid)] text-[var(--ink)] shadow-2xl"
-          >
+    <div
+      data-interactive="true"
+      onClick={onClose}
+      className="backdrop-fade-in fixed inset-0 z-[140] flex items-start justify-center bg-black/65 px-4 pt-[12vh] backdrop-blur-md"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command Palette"
+        className="modal-fade-in w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface-solid)] text-[var(--ink)] shadow-2xl"
+      >
             {/* Search Input */}
             <div className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3.5">
               <Search className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
@@ -559,10 +548,8 @@ export function CommandPalette({
               </div>
               <span>ESC Close</span>
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+      </div>
+    </div>,
     document.body
   );
 }

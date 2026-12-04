@@ -58,6 +58,9 @@ const DATA_DIR = process.env.VERCEL
 const LOCAL_STORE_PATH = path.join(DATA_DIR, "local-store.json");
 const LOCAL_UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 
+let projectsSeedVerified = false;
+let guestbookSeedVerified = false;
+
 function slugify(input: string): string {
   return (
     input
@@ -274,16 +277,26 @@ export async function listProjects(opts?: {
   const includeDrafts = opts?.includeDrafts ?? false;
 
   if (await tryMongo()) {
-    const count = await ProjectModel.countDocuments();
-    if (count === 0) {
-      await ProjectModel.insertMany(
-        SEED_PROJECTS.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest)
-      );
-    }
     const filter = includeDrafts ? {} : { published: true };
-    const docs = await ProjectModel.find(filter)
+    let docs = await ProjectModel.find(filter)
       .sort({ featured: -1, order: 1, createdAt: -1 })
       .lean<IProjectDoc[]>();
+
+    if (docs.length === 0 && !projectsSeedVerified) {
+      const count = await ProjectModel.estimatedDocumentCount();
+      if (count === 0) {
+        await ProjectModel.insertMany(
+          SEED_PROJECTS.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest)
+        );
+        docs = await ProjectModel.find(filter)
+          .sort({ featured: -1, order: 1, createdAt: -1 })
+          .lean<IProjectDoc[]>();
+      }
+      projectsSeedVerified = true;
+    } else if (docs.length > 0) {
+      projectsSeedVerified = true;
+    }
+
     return docs.map(serializeProject);
   }
 
@@ -307,16 +320,22 @@ export async function getProjectBySlug(
   const includeDrafts = opts?.includeDrafts ?? false;
 
   if (await tryMongo()) {
-    const count = await ProjectModel.countDocuments();
-    if (count === 0) {
-      await ProjectModel.insertMany(
-        SEED_PROJECTS.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest)
-      );
-    }
     const filter = includeDrafts
       ? { slug: cleanSlug }
       : { slug: cleanSlug, published: true };
-    const doc = await ProjectModel.findOne(filter).lean<IProjectDoc | null>();
+    let doc = await ProjectModel.findOne(filter).lean<IProjectDoc | null>();
+    if (!doc && !projectsSeedVerified) {
+      const count = await ProjectModel.estimatedDocumentCount();
+      if (count === 0) {
+        await ProjectModel.insertMany(
+          SEED_PROJECTS.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest)
+        );
+        doc = await ProjectModel.findOne(filter).lean<IProjectDoc | null>();
+      }
+      projectsSeedVerified = true;
+    } else if (doc) {
+      projectsSeedVerified = true;
+    }
     return doc ? serializeProject(doc) : null;
   }
 
@@ -471,17 +490,28 @@ export async function listGuestbook(opts?: {
   const includePending = opts?.includePending ?? false;
 
   if (await tryMongo()) {
-    const count = await GuestbookModel.countDocuments();
-    if (count === 0) {
-      await GuestbookModel.insertMany(
-        SEED_GUESTBOOK.map(({ id: _id, createdAt: _c, ...rest }) => rest)
-      );
-    }
     const filter = includePending ? {} : { approved: true };
-    const docs = await GuestbookModel.find(filter)
+    let docs = await GuestbookModel.find(filter)
       .sort({ createdAt: -1 })
       .limit(60)
       .lean<IGuestbookDoc[]>();
+
+    if (docs.length === 0 && !guestbookSeedVerified) {
+      const count = await GuestbookModel.estimatedDocumentCount();
+      if (count === 0) {
+        await GuestbookModel.insertMany(
+          SEED_GUESTBOOK.map(({ id: _id, createdAt: _c, ...rest }) => rest)
+        );
+        docs = await GuestbookModel.find(filter)
+          .sort({ createdAt: -1 })
+          .limit(60)
+          .lean<IGuestbookDoc[]>();
+      }
+      guestbookSeedVerified = true;
+    } else if (docs.length > 0) {
+      guestbookSeedVerified = true;
+    }
+
     return docs.map(serializeGuestbook);
   }
 

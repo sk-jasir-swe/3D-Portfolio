@@ -31,7 +31,7 @@ export function SpatialFooter({ profile }: { profile: ProfileRecord }) {
   ].filter((item) => Boolean(item.url));
 
   return (
-    <footer className="relative z-10 px-4 pb-24 pt-12 sm:px-6 md:px-10 md:pb-24">
+    <footer className="cv-auto relative z-10 px-4 pb-24 pt-12 sm:px-6 md:px-10 md:pb-24">
       <div className="mx-auto max-w-[1600px]">
         <div className="spatial-glass rounded-3xl border p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
@@ -87,11 +87,9 @@ export function SpatialFooter({ profile }: { profile: ProfileRecord }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {clock && (
-                <span className="font-mono text-xs text-[var(--ink-muted)]">
-                  {clock}
-                </span>
-              )}
+              <span className="min-w-[82px] text-right font-mono text-xs text-[var(--ink-muted)]">
+                {clock || "--:-- IST"}
+              </span>
               <button
                 type="button"
                 aria-label="Back to top"

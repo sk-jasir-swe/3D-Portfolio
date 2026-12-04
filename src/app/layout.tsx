@@ -24,12 +24,21 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const DEFAULT_TITLE = "Sk Jasir — Full-Stack Developer & Interactive 3D Engineer";
+const DEFAULT_TITLE =
+  "Sk Jasir — Full-Stack Developer Portfolio | Software & 3D Web Engineer";
 const DEFAULT_DESCRIPTION =
-  "Portfolio of Sk Jasir (skjasirswe) — Full-Stack Software Engineer building production Next.js, TypeScript, MongoDB web applications and real-time Three.js / WebGL interactive experiences.";
+  "Official portfolio of Sk Jasir (skjasirswe) — Full-Stack Developer & Software Engineer building production Next.js, TypeScript, MongoDB web applications and interactive Three.js / WebGL experiences.";
+
+const DEFAULT_GOOGLE_VERIFICATION =
+  "4_m88957FrqjOWUEO7pD0Kf0XeKZpLGdy7Ge9uVD7GM";
 
 const googleVerification =
-  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+  (
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim().replace(
+      /^google-site-verification=/i,
+      ""
+    ) || DEFAULT_GOOGLE_VERIFICATION
+  ).trim() || undefined;
 const bingVerification =
   process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() || undefined;
 
@@ -79,7 +88,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: SITE_URL,
-    siteName: "Sk Jasir — Software Engineer & 3D Developer",
+    siteName: "Sk Jasir Portfolio",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
   },

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -184,30 +184,21 @@ export function ProjectCaseDrawer({
     };
   }, [project, onClose, slides.length]);
 
-  if (!mounted) return null;
+  if (!mounted || !project) return null;
 
   const safeSlide =
     slides.length > 0 ? Math.min(activeSlide, slides.length - 1) : 0;
 
   return createPortal(
-    <AnimatePresence>
-      {project && (
-        <motion.div
-          data-interactive="true"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 z-[120] flex justify-end bg-black/70 backdrop-blur-md"
-        >
-          <motion.aside
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 32, stiffness: 310 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l border-[var(--line)] bg-[var(--surface-solid)] text-[var(--ink)] shadow-2xl"
-          >
+    <div
+      data-interactive="true"
+      onClick={onClose}
+      className="backdrop-fade-in fixed inset-0 z-[120] flex justify-end bg-black/70 backdrop-blur-md"
+    >
+      <aside
+        onClick={(e) => e.stopPropagation()}
+        className="drawer-slide-in relative flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l border-[var(--line)] bg-[var(--surface-solid)] text-[var(--ink)] shadow-2xl"
+      >
             {/* Sticky Header */}
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-solid)]/92 backdrop-blur-xl px-5 py-4 sm:px-8">
               <div className="flex min-w-0 items-center gap-2.5 text-xs text-[var(--ink-muted)]">
@@ -259,18 +250,18 @@ export function ProjectCaseDrawer({
             {slides.length > 0 ? (
               <div className="shrink-0 border-b border-[var(--line)]">
                 <div className="relative h-60 w-full overflow-hidden bg-black/40 sm:h-80">
-                  <AnimatePresence mode="wait">
-                    <motion.img
-                      key={slides[safeSlide]}
-                      src={slides[safeSlide]}
-                      alt={`${project.title} preview ${safeSlide + 1}`}
-                      initial={{ opacity: 0, scale: 1.02 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.99 }}
-                      transition={{ duration: 0.24 }}
-                      className="h-full w-full object-cover"
-                    />
-                  </AnimatePresence>
+                  <Image
+                    key={slides[safeSlide]}
+                    src={slides[safeSlide]}
+                    alt={`${project.title} preview ${safeSlide + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 672px"
+                    unoptimized={
+                      slides[safeSlide].startsWith("data:") ||
+                      slides[safeSlide].endsWith(".svg")
+                    }
+                    className="panel-fade-in object-cover"
+                  />
 
                   {slides.length > 1 && (
                     <>
@@ -326,11 +317,15 @@ export function ProjectCaseDrawer({
                             : "border-[var(--line)] opacity-55 hover:opacity-90"
                         }`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <Image
                           src={src}
                           alt={`${project.title} thumbnail ${idx + 1}`}
-                          className="h-full w-full object-cover"
+                          fill
+                          sizes="96px"
+                          unoptimized={
+                            src.startsWith("data:") || src.endsWith(".svg")
+                          }
+                          className="object-cover"
                         />
                       </button>
                     ))}
@@ -508,10 +503,8 @@ export function ProjectCaseDrawer({
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </div>
-          </motion.aside>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+      </aside>
+    </div>,
     document.body
   );
 }

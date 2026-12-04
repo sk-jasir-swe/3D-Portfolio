@@ -1,9 +1,30 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  EquirectangularReflectionMapping,
+  Fog,
+  Group,
+  InstancedMesh,
+  MathUtils,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  OctahedronGeometry,
+  PerspectiveCamera,
+  PointLight,
+  SRGBColorSpace,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import {
   spatialWorldState,
   triggerSpatialShockwave,
@@ -17,600 +38,726 @@ interface WorldSceneProps {
   physicsMode: WorldPhysicsMode;
 }
 
-const GRID_SIZE = 24; // 24 x 24 = 576 instanced glossy pillars in 1 draw call
-const PILLAR_COUNT = GRID_SIZE * GRID_SIZE;
-const SPACING = 0.62;
+interface PillarCoord {
+  x: number;
+  z: number;
+  dist: number;
+  angle: number;
+}
 
-function KineticPillarMatrix({ theme, physicsMode }: WorldSceneProps) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const tempColor = useMemo(() => new THREE.Color(), []);
-  const baseColor = useMemo(() => new THREE.Color(), []);
-  const accentColor = useMemo(() => new THREE.Color(), []);
-  const smoothPointer = useRef(new THREE.Vector2(0, 0));
+const SLABS = [
+  {
+    pos: [0, 0, 0] as const,
+    dir: [0, 0, 0] as const,
+    size: [0.68, 2.35, 0.22] as const,
+    rot: [0, 0.22, 0.08] as const,
+    glass: true,
+  },
+  {
+    pos: [-0.72, 0.28, 0.34] as const,
+    dir: [-1.25, 0.55, 0.6] as const,
+    size: [0.42, 1.75, 0.16] as const,
+    rot: [0.06, -0.32, -0.14] as const,
+    glass: false,
+  },
+  {
+    pos: [0.76, -0.22, 0.32] as const,
+    dir: [1.3, -0.45, 0.55] as const,
+    size: [0.44, 1.85, 0.16] as const,
+    rot: [-0.08, 0.38, 0.12] as const,
+    glass: false,
+  },
+  {
+    pos: [-0.36, -0.64, -0.42] as const,
+    dir: [-0.75, -1.0, -0.85] as const,
+    size: [0.95, 0.26, 0.3] as const,
+    rot: [0.22, 0.15, -0.1] as const,
+    glass: true,
+  },
+  {
+    pos: [0.42, 0.78, -0.38] as const,
+    dir: [0.85, 1.05, -0.75] as const,
+    size: [0.92, 0.24, 0.28] as const,
+    rot: [-0.18, -0.2, 0.14] as const,
+    glass: true,
+  },
+  {
+    pos: [1.15, 0.52, -0.28] as const,
+    dir: [1.65, 0.8, -0.4] as const,
+    size: [0.22, 1.05, 0.22] as const,
+    rot: [0.12, 0.55, -0.22] as const,
+    glass: false,
+  },
+  {
+    pos: [-1.14, -0.36, -0.25] as const,
+    dir: [-1.6, -0.65, -0.4] as const,
+    size: [0.22, 1.0, 0.22] as const,
+    rot: [-0.12, -0.5, 0.2] as const,
+    glass: false,
+  },
+];
 
-  const coords = useMemo(() => {
-    const arr: Array<{ x: number; z: number; dist: number; angle: number }> = [];
-    const half = (GRID_SIZE - 1) * 0.5;
-    for (let ix = 0; ix < GRID_SIZE; ix++) {
-      for (let iz = 0; iz < GRID_SIZE; iz++) {
-        const x = (ix - half) * SPACING;
-        const z = (iz - half) * SPACING;
-        arr.push({
+/**
+ * Generates an instant (<1ms) procedural studio softbox equirectangular reflection texture,
+ * avoiding heavy 6-pass CubeCamera / PMREM startup stalls while keeping crisp metallic & glass highlights.
+ */
+function createStudioEnvTexture(theme: SpatialTheme): CanvasTexture {
+  const width = 256;
+  const height = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const isDark = theme === "dark";
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    if (isDark) {
+      bg.addColorStop(0, "#1d2433");
+      bg.addColorStop(0.48, "#090c12");
+      bg.addColorStop(1, "#050608");
+    } else {
+      bg.addColorStop(0, "#ffffff");
+      bg.addColorStop(0.5, "#e6e3da");
+      bg.addColorStop(1, "#cbc7bc");
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Overhead white studio softbox strip
+    const topGlow = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.16,
+      4,
+      width * 0.5,
+      height * 0.16,
+      width * 0.34
+    );
+    topGlow.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+    topGlow.addColorStop(0.55, "rgba(235, 242, 255, 0.45)");
+    topGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, width, height * 0.55);
+
+    // Accent side lightformer (acid lime in dark, cobalt in light)
+    const accentGlow = ctx.createRadialGradient(
+      width * 0.18,
+      height * 0.52,
+      2,
+      width * 0.18,
+      height * 0.52,
+      width * 0.22
+    );
+    accentGlow.addColorStop(
+      0,
+      isDark ? "rgba(200, 255, 46, 0.85)" : "rgba(24, 71, 255, 0.6)"
+    );
+    accentGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = accentGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    // Cool rim lightformer ring on opposite side
+    const rimGlow = ctx.createRadialGradient(
+      width * 0.82,
+      height * 0.46,
+      4,
+      width * 0.82,
+      height * 0.46,
+      width * 0.22
+    );
+    rimGlow.addColorStop(0, "rgba(221, 230, 255, 0.72)");
+    rimGlow.addColorStop(1, "rgba(221, 230, 255, 0)");
+    ctx.fillStyle = rimGlow;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  const texture = new CanvasTexture(canvas);
+  texture.mapping = EquirectangularReflectionMapping;
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const themeRef = useRef<SpatialTheme>(theme);
+  const modeRef = useRef<WorldPhysicsMode>(physicsMode);
+  const applySettingsRef = useRef<(() => void) | null>(null);
+  const [ready, setReady] = useState(false);
+  const [webglOk, setWebglOk] = useState(true);
+
+  themeRef.current = theme;
+  modeRef.current = physicsMode;
+
+  useEffect(() => {
+    applySettingsRef.current?.();
+  }, [theme, physicsMode]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const isNarrowViewport = window.innerWidth < 768;
+    const lowCoreDevice =
+      typeof navigator.hardwareConcurrency === "number" &&
+      navigator.hardwareConcurrency <= 4;
+    const compactQuality = isNarrowViewport || lowCoreDevice;
+
+    let renderer: WebGLRenderer;
+    try {
+      renderer = new WebGLRenderer({
+        antialias: !compactQuality,
+        alpha: false,
+        powerPreference: compactQuality ? "default" : "high-performance",
+        stencil: false,
+        failIfMajorPerformanceCaveat: true,
+      });
+    } catch {
+      setWebglOk(false);
+      return;
+    }
+
+    const dprCap = compactQuality ? 1 : 1.5;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, false);
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const canvasEl = renderer.domElement;
+    canvasEl.style.width = "100%";
+    canvasEl.style.height = "100%";
+    canvasEl.style.display = "block";
+    container.appendChild(canvasEl);
+
+    const scene = new Scene();
+    const bgColor = new Color("#050608");
+    scene.background = bgColor;
+    const fog = new Fog("#050608", 6.5, 22);
+    scene.fog = fog;
+
+    let envTexture: CanvasTexture | null = createStudioEnvTexture(themeRef.current);
+    scene.environment = envTexture;
+
+    const camera = new PerspectiveCamera(
+      44,
+      (container.clientWidth || window.innerWidth) /
+        Math.max(container.clientHeight || window.innerHeight, 1),
+      0.1,
+      60
+    );
+    camera.position.set(0.3, 1.55, 6.8);
+
+    // Lights
+    const ambientLight = new AmbientLight("#ffffff", 0.38);
+    scene.add(ambientLight);
+
+    const keyLight = new DirectionalLight("#EEF4FF", 1.9);
+    keyLight.position.set(5, 8, 5);
+    scene.add(keyLight);
+
+    const fillLight = new DirectionalLight("#8AA4FF", 1.1);
+    fillLight.position.set(-5, 3, -4);
+    scene.add(fillLight);
+
+    const accentLight = new PointLight("#C8FF2E", 16, 16);
+    accentLight.position.set(0, 2, 3);
+    scene.add(accentLight);
+
+    // Adaptive kinetic pillar grid (fills identical visual expanse with less CPU/GPU work on mobile)
+    const gridSize = compactQuality ? 14 : 20;
+    const spacing = compactQuality ? 0.96 : 0.72;
+    const pillarScaleXZ = compactQuality ? 0.68 : 0.52;
+    const pillarCount = gridSize * gridSize;
+
+    const coords: PillarCoord[] = new Array(pillarCount);
+    const half = (gridSize - 1) * 0.5;
+    let idx = 0;
+    for (let ix = 0; ix < gridSize; ix++) {
+      for (let iz = 0; iz < gridSize; iz++) {
+        const x = (ix - half) * spacing;
+        const z = (iz - half) * spacing;
+        coords[idx++] = {
           x,
           z,
           dist: Math.hypot(x, z),
           angle: Math.atan2(z, x),
-        });
+        };
       }
     }
-    return arr;
-  }, []);
 
-  useFrame((state, delta) => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
+    const pillarGeom = new BoxGeometry(1, 1, 1);
+    const pillarMat = new MeshStandardMaterial({
+      metalness: 0.78,
+      roughness: 0.24,
+      envMapIntensity: 1.2,
+    });
+    const pillarMesh = new InstancedMesh(pillarGeom, pillarMat, pillarCount);
+    pillarMesh.frustumCulled = false;
+    scene.add(pillarMesh);
 
-    const dt = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
-    const nowMs = performance.now();
+    // Articulated Monolith Cluster
+    const clusterGroup = new Group();
+    clusterGroup.position.set(0, 0.65, 0);
+    scene.add(clusterGroup);
 
-    smoothPointer.current.x = THREE.MathUtils.lerp(
-      smoothPointer.current.x,
-      spatialWorldState.pointerX,
-      dt * 6.5
-    );
-    smoothPointer.current.y = THREE.MathUtils.lerp(
-      smoothPointer.current.y,
-      spatialWorldState.pointerY,
-      dt * 6.5
-    );
+    const coreGeom = new OctahedronGeometry(0.32, 0);
+    const coreMat = new MeshStandardMaterial({
+      color: "#C8FF2E",
+      emissive: "#C8FF2E",
+      emissiveIntensity: 1.8,
+      metalness: 0.2,
+      roughness: 0.15,
+    });
+    const coreMesh = new Mesh(coreGeom, coreMat);
+    clusterGroup.add(coreMesh);
 
-    // Map normalized pointer into world X/Z plane coordinates
-    const px = smoothPointer.current.x * 6.4;
-    const pz = -smoothPointer.current.y * 5.2;
+    // Single-pass reflective architectural glass (fast MeshStandardMaterial, zero multi-pass transmission FBO)
+    const glassMat = new MeshStandardMaterial({
+      color: "#DDE5F2",
+      metalness: 0.22,
+      roughness: 0.08,
+      transparent: true,
+      opacity: 0.44,
+      envMapIntensity: 1.75,
+      depthWrite: false,
+    });
 
-    // Expanding shockwave ring from click or skill trigger
-    const shockAge = (nowMs - spatialWorldState.shockwaveTime) / 1000;
-    const shockActive = shockAge >= 0 && shockAge < 2.2;
-    const shockRadius = shockAge * 7.8;
-    const shockAmp = shockActive ? Math.exp(-shockAge * 1.65) : 0;
-    const sx = spatialWorldState.shockwaveOriginX * 5.5;
-    const sz = -spatialWorldState.shockwaveOriginY * 4.5;
+    const metalMat = new MeshStandardMaterial({
+      color: "#1B202C",
+      metalness: 0.94,
+      roughness: 0.15,
+      envMapIntensity: 1.35,
+    });
 
-    const holdBoost = spatialWorldState.holding ? 1 : 0;
+    const blueprintGlassMat = new MeshStandardMaterial({
+      wireframe: true,
+      color: "#C8FF2E",
+      emissive: "#C8FF2E",
+      emissiveIntensity: 0.45,
+      metalness: 0.2,
+      roughness: 0.4,
+    });
 
-    // Dynamic palette reacting to theme & hovered project/skill tint
-    baseColor.set(theme === "dark" ? "#11151E" : "#D3D0C7");
-    accentColor.set(
-      spatialWorldState.accentHex ||
-        (theme === "dark" ? "#C8FF2E" : "#1847FF")
-    );
+    const blueprintMetalMat = new MeshStandardMaterial({
+      wireframe: true,
+      color: "#C5D0E6",
+      metalness: 0.2,
+      roughness: 0.4,
+    });
 
-    for (let i = 0; i < PILLAR_COUNT; i++) {
-      const c = coords[i];
-      const dx = c.x - px;
-      const dz = c.z - pz;
-      const distPtr = Math.hypot(dx, dz);
+    const slabGeometries: BoxGeometry[] = [];
+    const slabMeshes: Mesh[] = [];
+    for (let i = 0; i < SLABS.length; i++) {
+      const s = SLABS[i];
+      const geom = new BoxGeometry(s.size[0], s.size[1], s.size[2]);
+      slabGeometries.push(geom);
+      const mesh = new Mesh(geom, s.glass ? glassMat : metalMat);
+      mesh.position.set(s.pos[0], s.pos[1], s.pos[2]);
+      mesh.rotation.set(s.rot[0], s.rot[1], s.rot[2]);
+      clusterGroup.add(mesh);
+      slabMeshes.push(mesh);
+    }
 
-      let h = 0.25;
-      let tiltX = 0;
-      let tiltZ = 0;
+    let lastAppliedTheme: SpatialTheme | null = null;
+    const applyThemeAndMode = () => {
+      const t = themeRef.current;
+      const m = modeRef.current;
+      const isDark = t === "dark";
+      const isBlueprint = m === "blueprint";
+      const bgHex = isDark ? "#050608" : "#ECEAE4";
+      const accentDefault = isDark ? "#C8FF2E" : "#1847FF";
 
-      if (physicsMode === "wave") {
-        const wave =
-          Math.sin(c.x * 0.55 + t * 1.35) * 0.42 +
-          Math.cos(c.z * 0.52 - t * 1.05) * 0.38;
-        const ptrLift = Math.exp(-distPtr * 0.46) * (1.85 + holdBoost * 1.35);
-        h = 0.55 + wave + ptrLift;
-        const influence = Math.exp(-distPtr * 0.52) * 0.34;
-        tiltX = dz * influence * 0.14;
-        tiltZ = -dx * influence * 0.14;
-      } else if (physicsMode === "gravity") {
-        const crater = -Math.exp(-distPtr * 0.45) * (1.4 + holdBoost * 0.9);
-        const rim =
-          Math.exp(-Math.pow(distPtr - 2.6, 2) * 0.45) *
-          (1.35 + holdBoost * 0.9);
-        const ripple = Math.sin(c.dist * 0.75 - t * 1.8) * 0.25;
-        h = 0.95 + crater + rim + ripple;
-        tiltX = (dz / (distPtr + 0.6)) * 0.28 * Math.exp(-distPtr * 0.25);
-        tiltZ = (-dx / (distPtr + 0.6)) * 0.28 * Math.exp(-distPtr * 0.25);
-      } else if (physicsMode === "blueprint") {
-        // Stepped architectural CAD topographic contours
-        const terrain =
-          Math.sin(c.x * 0.42 + t * 0.55) * 0.52 +
-          Math.cos(c.z * 0.42 - t * 0.45) * 0.48 +
-          Math.exp(-distPtr * 0.46) * (1.75 + holdBoost * 1.15);
-        h = 0.55 + Math.round(terrain * 2.5) / 2.5;
-        tiltX = 0;
-        tiltZ = 0;
-      } else {
-        // Vortex spiral
-        const spiral = Math.sin(c.angle * 3.0 + c.dist * 0.95 - t * 2.4) * 0.7;
-        const ptrBoost = Math.exp(-distPtr * 0.48) * (1.5 + holdBoost * 1.1);
-        h = 0.85 + spiral + ptrBoost;
-        tiltX = Math.cos(c.angle + t) * 0.16;
-        tiltZ = Math.sin(c.angle + t) * 0.16;
+      bgColor.set(bgHex);
+      fog.color.set(bgHex);
+
+      ambientLight.intensity = isDark ? 0.38 : 0.85;
+      keyLight.intensity = isDark ? 1.9 : 2.1;
+      keyLight.color.set(isDark ? "#EEF4FF" : "#FFFFFF");
+      fillLight.intensity = isDark ? 1.1 : 0.7;
+      fillLight.color.set(isDark ? "#8AA4FF" : "#D6D2C8");
+
+      pillarMat.wireframe = isBlueprint;
+      pillarMat.metalness = isBlueprint ? 0.25 : isDark ? 0.78 : 0.35;
+      pillarMat.roughness = isBlueprint ? 0.4 : isDark ? 0.24 : 0.38;
+
+      coreMat.wireframe = isBlueprint;
+
+      glassMat.color.set(isDark ? "#DDE5F2" : "#FFFFFF");
+      glassMat.opacity = isDark ? 0.42 : 0.5;
+      metalMat.color.set(isDark ? "#1B202C" : "#252932");
+
+      blueprintGlassMat.color.set(accentDefault);
+      blueprintGlassMat.emissive.set(accentDefault);
+      blueprintMetalMat.color.set(isDark ? "#C5D0E6" : "#1D2433");
+
+      for (let i = 0; i < SLABS.length; i++) {
+        const slab = SLABS[i];
+        slabMeshes[i].material = isBlueprint
+          ? slab.glass
+            ? blueprintGlassMat
+            : blueprintMetalMat
+          : slab.glass
+            ? glassMat
+            : metalMat;
       }
 
-      // Add tactile shockwave ring crest
-      let shockHit = 0;
-      if (shockActive) {
-        const dShock = Math.hypot(c.x - sx, c.z - sz);
-        const band = Math.exp(-Math.pow(dShock - shockRadius, 2) * 0.75);
-        shockHit = band * shockAmp;
-        h += shockHit * 2.1;
+      if (lastAppliedTheme !== t) {
+        lastAppliedTheme = t;
+        const nextEnv = createStudioEnvTexture(t);
+        scene.environment = nextEnv;
+        envTexture?.dispose();
+        envTexture = nextEnv;
       }
+    };
 
-      const finalHeight = Math.max(0.18, h);
+    applySettingsRef.current = () => {
+      applyThemeAndMode();
+      if (reducedMotion) {
+        renderFrame(performance.now(), 0.016);
+      }
+    };
+    applyThemeAndMode();
 
-      dummy.position.set(c.x, finalHeight * 0.5 - 2.65, c.z);
-      dummy.rotation.set(tiltX, 0, tiltZ);
-      dummy.scale.set(0.46, finalHeight, 0.46);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
+    // Reusable scratch math objects (zero GC allocations per frame)
+    const mat4 = new Matrix4();
+    const te = mat4.elements;
+    const tempColor = new Color();
+    const baseColor = new Color();
+    const accentColor = new Color();
+    const smoothPointer = new Vector2(0, 0);
+    const targetCamPos = new Vector3();
+    const lookAtTarget = new Vector3();
+    const currentLookAt = new Vector3(0, 0.2, 0);
 
-      // Highlight color based on elevation, pointer proximity, and shockwave
-      const blueprintLift = physicsMode === "blueprint" ? 0.24 : 0;
-      const energy = THREE.MathUtils.clamp(
-        blueprintLift +
+    const mountTime = performance.now();
+    let elapsed = 0;
+    let expandCurrent = reducedMotion ? 0 : 1.15;
+    let lastBrandPulse = -99999;
+    let brandSpinTarget = 0;
+    let brandSpinCurrent = 0;
+
+    let viewportW = container.clientWidth || window.innerWidth;
+    let viewportH = container.clientHeight || window.innerHeight;
+
+    const renderFrame = (nowMs: number, dt: number) => {
+      elapsed += dt;
+      const t = elapsed;
+      const currentTheme = themeRef.current;
+      const currentMode = modeRef.current;
+
+      // 1. Update kinetic pillar matrix
+      smoothPointer.x = MathUtils.lerp(
+        smoothPointer.x,
+        spatialWorldState.pointerX,
+        dt * 6.5
+      );
+      smoothPointer.y = MathUtils.lerp(
+        smoothPointer.y,
+        spatialWorldState.pointerY,
+        dt * 6.5
+      );
+
+      const px = smoothPointer.x * 6.4;
+      const pz = -smoothPointer.y * 5.2;
+
+      const shockAge = (nowMs - spatialWorldState.shockwaveTime) / 1000;
+      const shockActive = shockAge >= 0 && shockAge < 2.2;
+      const shockRadius = shockAge * 7.8;
+      const shockAmp = shockActive ? Math.exp(-shockAge * 1.65) : 0;
+      const sx = spatialWorldState.shockwaveOriginX * 5.5;
+      const sz = -spatialWorldState.shockwaveOriginY * 4.5;
+      const holdBoost = spatialWorldState.holding ? 1 : 0;
+
+      const liveHex =
+        spatialWorldState.accentHex ||
+        (currentTheme === "dark" ? "#C8FF2E" : "#1847FF");
+      baseColor.set(currentTheme === "dark" ? "#11151E" : "#D3D0C7");
+      accentColor.set(liveHex);
+
+      const blueprintLift = currentMode === "blueprint" ? 0.24 : 0;
+
+      for (let i = 0; i < pillarCount; i++) {
+        const c = coords[i];
+        const dx = c.x - px;
+        const dz = c.z - pz;
+        const distPtr = Math.hypot(dx, dz);
+
+        let h = 0.25;
+        let tiltX = 0;
+        let tiltZ = 0;
+
+        if (currentMode === "wave") {
+          const wave =
+            Math.sin(c.x * 0.55 + t * 1.35) * 0.42 +
+            Math.cos(c.z * 0.52 - t * 1.05) * 0.38;
+          const ptrLift = Math.exp(-distPtr * 0.46) * (1.85 + holdBoost * 1.35);
+          h = 0.55 + wave + ptrLift;
+          const influence = Math.exp(-distPtr * 0.52) * 0.0476;
+          tiltX = dz * influence;
+          tiltZ = -dx * influence;
+        } else if (currentMode === "gravity") {
+          const crater = -Math.exp(-distPtr * 0.45) * (1.4 + holdBoost * 0.9);
+          const rimDelta = distPtr - 2.6;
+          const rim =
+            Math.exp(-rimDelta * rimDelta * 0.45) * (1.35 + holdBoost * 0.9);
+          const ripple = Math.sin(c.dist * 0.75 - t * 1.8) * 0.25;
+          h = 0.95 + crater + rim + ripple;
+          const tiltScale = (0.28 / (distPtr + 0.6)) * Math.exp(-distPtr * 0.25);
+          tiltX = dz * tiltScale;
+          tiltZ = -dx * tiltScale;
+        } else if (currentMode === "blueprint") {
+          const terrain =
+            Math.sin(c.x * 0.42 + t * 0.55) * 0.52 +
+            Math.cos(c.z * 0.42 - t * 0.45) * 0.48 +
+            Math.exp(-distPtr * 0.46) * (1.75 + holdBoost * 1.15);
+          h = 0.55 + Math.round(terrain * 2.5) / 2.5;
+        } else {
+          const spiral =
+            Math.sin(c.angle * 3.0 + c.dist * 0.95 - t * 2.4) * 0.7;
+          const ptrBoost =
+            Math.exp(-distPtr * 0.48) * (1.5 + holdBoost * 1.1);
+          h = 0.85 + spiral + ptrBoost;
+          tiltX = Math.cos(c.angle + t) * 0.16;
+          tiltZ = Math.sin(c.angle + t) * 0.16;
+        }
+
+        let shockHit = 0;
+        if (shockActive) {
+          const dShock = Math.hypot(c.x - sx, c.z - sz);
+          const diff = dShock - shockRadius;
+          shockHit = Math.exp(-diff * diff * 0.75) * shockAmp;
+          h += shockHit * 2.1;
+        }
+
+        const finalHeight = h > 0.18 ? h : 0.18;
+        const py = finalHeight * 0.5 - 2.65;
+
+        // Direct column-major matrix write (Rx * Rz * Scale + Translate, zero Euler/Quaternion overhead)
+        if (tiltX === 0 && tiltZ === 0) {
+          te[0] = pillarScaleXZ;
+          te[1] = 0;
+          te[2] = 0;
+          te[3] = 0;
+          te[4] = 0;
+          te[5] = finalHeight;
+          te[6] = 0;
+          te[7] = 0;
+          te[8] = 0;
+          te[9] = 0;
+          te[10] = pillarScaleXZ;
+          te[11] = 0;
+        } else {
+          const cx = Math.cos(tiltX);
+          const sxR = Math.sin(tiltX);
+          const cz = Math.cos(tiltZ);
+          const szR = Math.sin(tiltZ);
+          te[0] = cz * pillarScaleXZ;
+          te[1] = cx * szR * pillarScaleXZ;
+          te[2] = sxR * szR * pillarScaleXZ;
+          te[3] = 0;
+          te[4] = -szR * finalHeight;
+          te[5] = cx * cz * finalHeight;
+          te[6] = sxR * cz * finalHeight;
+          te[7] = 0;
+          te[8] = 0;
+          te[9] = -sxR * pillarScaleXZ;
+          te[10] = cx * pillarScaleXZ;
+          te[11] = 0;
+        }
+        te[12] = c.x;
+        te[13] = py;
+        te[14] = c.z;
+        te[15] = 1;
+        pillarMesh.setMatrixAt(i, mat4);
+
+        const rawEnergy =
+          blueprintLift +
           Math.exp(-distPtr * 0.5) * 0.85 +
           shockHit * 1.2 +
-          Math.max(0, (finalHeight - 1.35) * 0.42),
-        0,
-        1
+          (finalHeight > 1.35 ? (finalHeight - 1.35) * 0.42 : 0);
+        const energy = rawEnergy < 0 ? 0 : rawEnergy > 1 ? 1 : rawEnergy;
+        tempColor.copy(baseColor).lerp(accentColor, energy);
+        pillarMesh.setColorAt(i, tempColor);
+      }
+
+      pillarMesh.instanceMatrix.needsUpdate = true;
+      if (pillarMesh.instanceColor) pillarMesh.instanceColor.needsUpdate = true;
+
+      // 2. Update Articulated Monolith Cluster
+      const scroll = spatialWorldState.scrollProgress;
+      const introAge = (nowMs - mountTime) / 1000;
+      const introExpand =
+        !reducedMotion && introAge < 1.25
+          ? Math.pow(1 - introAge / 1.25, 2.8) * 1.0
+          : 0;
+
+      if (spatialWorldState.brandPulseTime !== lastBrandPulse) {
+        lastBrandPulse = spatialWorldState.brandPulseTime;
+        brandSpinTarget += Math.PI * 2;
+      }
+      brandSpinCurrent = MathUtils.lerp(
+        brandSpinCurrent,
+        brandSpinTarget,
+        dt * 3.8
       );
-      tempColor.copy(baseColor).lerp(accentColor, energy);
-      mesh.setColorAt(i, tempColor);
-    }
 
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  });
+      const brandAge = (nowMs - spatialWorldState.brandPulseTime) / 1000;
+      const brandBurst =
+        brandAge >= 0 && brandAge < 1.25
+          ? Math.sin(Math.PI * Math.pow(brandAge / 1.25, 0.62))
+          : 0;
 
-  const isBlueprint = physicsMode === "blueprint";
+      const blueprintOffset = currentMode === "blueprint" ? 0.34 : 0;
+      const targetExpand = spatialWorldState.holding
+        ? 1
+        : Math.max(introExpand, brandBurst * 0.92, blueprintOffset);
+      expandCurrent = MathUtils.lerp(expandCurrent, targetExpand, dt * 5.8);
 
-  return (
-    <instancedMesh
-      ref={meshRef}
-      args={[undefined, undefined, PILLAR_COUNT]}
-      frustumCulled={false}
-    >
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial
-        wireframe={isBlueprint}
-        metalness={isBlueprint ? 0.25 : theme === "dark" ? 0.78 : 0.35}
-        roughness={isBlueprint ? 0.4 : theme === "dark" ? 0.24 : 0.38}
-      />
-    </instancedMesh>
-  );
-}
-
-/**
- * Articulated floating architectural glass & brushed-chrome monolith slabs
- * (No generic sphere/blob — sharp industrial geometry that assembles on load
- * and explodes into architectural layers on hold, brand pulse, or CAD mode!)
- */
-function ArticulatedMonolithCluster({
-  theme,
-  physicsMode,
-}: {
-  theme: SpatialTheme;
-  physicsMode: WorldPhysicsMode;
-}) {
-  const clusterRef = useRef<THREE.Group>(null);
-  const coreRef = useRef<THREE.Mesh>(null);
-  const slabRefs = useRef<Array<THREE.Mesh | null>>([]);
-  const expandRef = useRef(1.22);
-  const mountTimeRef = useRef<number | null>(null);
-  const lastBrandPulseRef = useRef(-99999);
-  const brandSpinTargetRef = useRef(0);
-  const brandSpinCurrentRef = useRef(0);
-
-  const slabs = useMemo(
-    () => [
-      {
-        pos: [0, 0, 0] as [number, number, number],
-        dir: [0, 0, 0] as [number, number, number],
-        size: [0.68, 2.35, 0.22] as [number, number, number],
-        rot: [0, 0.22, 0.08] as [number, number, number],
-        glass: true,
-      },
-      {
-        pos: [-0.72, 0.28, 0.34] as [number, number, number],
-        dir: [-1.25, 0.55, 0.6] as [number, number, number],
-        size: [0.42, 1.75, 0.16] as [number, number, number],
-        rot: [0.06, -0.32, -0.14] as [number, number, number],
-        glass: false,
-      },
-      {
-        pos: [0.76, -0.22, 0.32] as [number, number, number],
-        dir: [1.3, -0.45, 0.55] as [number, number, number],
-        size: [0.44, 1.85, 0.16] as [number, number, number],
-        rot: [-0.08, 0.38, 0.12] as [number, number, number],
-        glass: false,
-      },
-      {
-        pos: [-0.36, -0.64, -0.42] as [number, number, number],
-        dir: [-0.75, -1.0, -0.85] as [number, number, number],
-        size: [0.95, 0.26, 0.3] as [number, number, number],
-        rot: [0.22, 0.15, -0.1] as [number, number, number],
-        glass: true,
-      },
-      {
-        pos: [0.42, 0.78, -0.38] as [number, number, number],
-        dir: [0.85, 1.05, -0.75] as [number, number, number],
-        size: [0.92, 0.24, 0.28] as [number, number, number],
-        rot: [-0.18, -0.2, 0.14] as [number, number, number],
-        glass: true,
-      },
-      {
-        pos: [1.15, 0.52, -0.28] as [number, number, number],
-        dir: [1.65, 0.8, -0.4] as [number, number, number],
-        size: [0.22, 1.05, 0.22] as [number, number, number],
-        rot: [0.12, 0.55, -0.22] as [number, number, number],
-        glass: false,
-      },
-      {
-        pos: [-1.14, -0.36, -0.25] as [number, number, number],
-        dir: [-1.6, -0.65, -0.4] as [number, number, number],
-        size: [0.22, 1.0, 0.22] as [number, number, number],
-        rot: [-0.12, -0.5, 0.2] as [number, number, number],
-        glass: false,
-      },
-    ],
-    []
-  );
-
-  const accentHex =
-    spatialWorldState.accentHex || (theme === "dark" ? "#C8FF2E" : "#1847FF");
-
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
-    const nowMs = performance.now();
-    const scroll = spatialWorldState.scrollProgress;
-
-    if (mountTimeRef.current === null) {
-      mountTimeRef.current = nowMs;
-    }
-
-    // Load-in architectural assembly: starts exploded and locks smoothly into formation
-    const introAge = (nowMs - mountTimeRef.current) / 1000;
-    const introExpand =
-      introAge < 1.35 ? Math.pow(1 - introAge / 1.35, 2.8) * 1.05 : 0;
-
-    // Detect fresh brand plaque click -> queue a crisp 360° inertial spin
-    if (spatialWorldState.brandPulseTime !== lastBrandPulseRef.current) {
-      lastBrandPulseRef.current = spatialWorldState.brandPulseTime;
-      brandSpinTargetRef.current += Math.PI * 2;
-    }
-    brandSpinCurrentRef.current = THREE.MathUtils.lerp(
-      brandSpinCurrentRef.current,
-      brandSpinTargetRef.current,
-      dt * 3.8
-    );
-
-    // Architectural cutaway burst envelope (~1.25s) on brand click
-    const brandAge = (nowMs - spatialWorldState.brandPulseTime) / 1000;
-    const brandBurst =
-      brandAge >= 0 && brandAge < 1.25
-        ? Math.sin(Math.PI * Math.pow(brandAge / 1.25, 0.62))
-        : 0;
-
-    const blueprintOffset = physicsMode === "blueprint" ? 0.34 : 0;
-    const targetExpand = spatialWorldState.holding
-      ? 1
-      : Math.max(introExpand, brandBurst * 0.92, blueprintOffset);
-    expandRef.current = THREE.MathUtils.lerp(
-      expandRef.current,
-      targetExpand,
-      dt * 5.8
-    );
-
-    if (clusterRef.current) {
-      // Responsive horizontal drift across scroll journey + brand spin impulse
       const targetRotY =
         t * 0.24 +
         spatialWorldState.pointerX * 0.65 +
         scroll * Math.PI * 1.4 +
-        brandSpinCurrentRef.current;
+        brandSpinCurrent;
       const targetRotX =
         Math.sin(t * 0.45) * 0.12 -
         spatialWorldState.pointerY * 0.35 +
         brandBurst * 0.24;
 
-      clusterRef.current.rotation.y = THREE.MathUtils.lerp(
-        clusterRef.current.rotation.y,
+      clusterGroup.rotation.y = MathUtils.lerp(
+        clusterGroup.rotation.y,
         targetRotY,
         dt * 4.5
       );
-      clusterRef.current.rotation.x = THREE.MathUtils.lerp(
-        clusterRef.current.rotation.x,
+      clusterGroup.rotation.x = MathUtils.lerp(
+        clusterGroup.rotation.x,
         targetRotX,
         dt * 4.2
       );
-
-      // Gracefully glide upward/aside as user enters deeper sections
-      const yBase = 0.62 + Math.sin(t * 0.9) * 0.14 + scroll * 1.45;
-      clusterRef.current.position.y = THREE.MathUtils.lerp(
-        clusterRef.current.position.y,
-        yBase,
+      clusterGroup.position.y = MathUtils.lerp(
+        clusterGroup.position.y,
+        0.62 + Math.sin(t * 0.9) * 0.14 + scroll * 1.45,
         dt * 4
       );
-    }
 
-    // Exploded-view physics on hold
-    for (let i = 0; i < slabs.length; i++) {
-      const m = slabRefs.current[i];
-      const s = slabs[i];
-      if (!m) continue;
-      const breathe = Math.sin(t * 1.1 + i * 0.9) * 0.05;
-      const ex = expandRef.current * 0.92;
-      m.position.set(
-        s.pos[0] + s.dir[0] * ex,
-        s.pos[1] + s.dir[1] * ex + breathe,
-        s.pos[2] + s.dir[2] * ex
-      );
-      m.rotation.set(
-        s.rot[0] + ex * 0.35,
-        s.rot[1] + ex * 0.45,
-        s.rot[2] - ex * 0.2
-      );
-    }
+      const ex = expandCurrent * 0.92;
+      for (let i = 0; i < SLABS.length; i++) {
+        const m = slabMeshes[i];
+        const s = SLABS[i];
+        const breathe = Math.sin(t * 1.1 + i * 0.9) * 0.05;
+        m.position.set(
+          s.pos[0] + s.dir[0] * ex,
+          s.pos[1] + s.dir[1] * ex + breathe,
+          s.pos[2] + s.dir[2] * ex
+        );
+        m.rotation.set(
+          s.rot[0] + ex * 0.35,
+          s.rot[1] + ex * 0.45,
+          s.rot[2] - ex * 0.2
+        );
+      }
 
-    if (coreRef.current) {
-      coreRef.current.rotation.y = -t * 0.9;
-      coreRef.current.rotation.x = t * 0.6;
-      const coreScale = 1 + expandRef.current * 0.55;
-      coreRef.current.scale.setScalar(coreScale);
-      const mat = coreRef.current.material as THREE.MeshStandardMaterial;
-      const liveHex =
-        spatialWorldState.accentHex ||
-        (theme === "dark" ? "#C8FF2E" : "#1847FF");
-      mat.color.set(liveHex);
-      mat.emissive.set(liveHex);
-      mat.emissiveIntensity = 1.6 + expandRef.current * 2.2;
-    }
-  });
+      coreMesh.rotation.y = -t * 0.9;
+      coreMesh.rotation.x = t * 0.6;
+      coreMesh.scale.setScalar(1 + expandCurrent * 0.55);
+      coreMat.color.set(liveHex);
+      coreMat.emissive.set(liveHex);
+      coreMat.emissiveIntensity = 1.6 + expandCurrent * 2.2;
 
-  const isBlueprint = physicsMode === "blueprint";
+      if (currentMode === "blueprint") {
+        blueprintGlassMat.color.set(liveHex);
+        blueprintGlassMat.emissive.set(liveHex);
+      }
 
-  return (
-    <group ref={clusterRef} position={[0, 0.65, 0]}>
-      {/* Radiant Architectural Core inside the slabs */}
-      <mesh ref={coreRef}>
-        <octahedronGeometry args={[0.32, 0]} />
-        <meshStandardMaterial
-          wireframe={isBlueprint}
-          color={accentHex}
-          emissive={accentHex}
-          emissiveIntensity={1.8}
-          metalness={0.2}
-          roughness={0.15}
-        />
-      </mesh>
+      // 3. Responsive 4-zone scroll camera rig
+      const aspect = viewportW / Math.max(viewportH, 1);
+      const isPortrait = aspect < 0.85;
+      const isNarrow = aspect < 1.2;
+      const distScale = isPortrait ? 1.48 : isNarrow ? 1.2 : 1.0;
 
-      {slabs.map((slab, idx) => (
-        <mesh
-          key={idx}
-          ref={(el) => {
-            slabRefs.current[idx] = el;
-          }}
-          position={slab.pos}
-          rotation={slab.rot}
-        >
-          <boxGeometry args={slab.size} />
-          {isBlueprint ? (
-            <meshStandardMaterial
-              key="blueprint"
-              wireframe
-              color={slab.glass ? accentHex : theme === "dark" ? "#C5D0E6" : "#1D2433"}
-              emissive={slab.glass ? accentHex : "#000000"}
-              emissiveIntensity={slab.glass ? 0.45 : 0}
-              metalness={0.2}
-              roughness={0.4}
-            />
-          ) : slab.glass ? (
-            <meshPhysicalMaterial
-              key="glass"
-              color={theme === "dark" ? "#DDE5F2" : "#FFFFFF"}
-              metalness={0.12}
-              roughness={0.07}
-              transmission={0.78}
-              thickness={0.9}
-              ior={1.48}
-              clearcoat={1}
-              clearcoatRoughness={0.05}
-            />
-          ) : (
-            <meshStandardMaterial
-              key="metal"
-              color={theme === "dark" ? "#1B202C" : "#252932"}
-              metalness={0.95}
-              roughness={0.14}
-            />
-          )}
-        </mesh>
-      ))}
-    </group>
-  );
-}
+      const s = scroll;
+      const pX = spatialWorldState.pointerX;
+      const pY = spatialWorldState.pointerY;
 
-/**
- * Responsive Camera Rig that smoothly adapts FOV & distance across
- * 320px portrait phones, tablets, laptops, and 3440px ultrawide screens,
- * while choreographing a continuous camera flight as the user scrolls.
- */
-function ResponsiveCameraRig({ theme }: { theme: SpatialTheme }) {
-  const { camera, size } = useThree();
-  const accentLightRef = useRef<THREE.PointLight>(null);
-  const targetPos = useMemo(() => new THREE.Vector3(), []);
-  const lookAtTarget = useMemo(() => new THREE.Vector3(), []);
-  const currentLookAt = useMemo(() => new THREE.Vector3(0, 0.2, 0), []);
+      if (s < 0.33) {
+        const u = s / 0.33;
+        targetCamPos.set(
+          MathUtils.lerp(0.3, -2.4, u) + pX * 0.85,
+          MathUtils.lerp(1.55, 2.35, u) + pY * 0.45,
+          MathUtils.lerp(6.8, 7.6, u) * distScale
+        );
+        lookAtTarget.set(
+          MathUtils.lerp(0, -0.4, u),
+          MathUtils.lerp(0.25, -0.45, u),
+          0
+        );
+      } else if (s < 0.68) {
+        const u = (s - 0.33) / 0.35;
+        targetCamPos.set(
+          MathUtils.lerp(-2.4, 2.8, u) + pX * 0.9,
+          MathUtils.lerp(2.35, 3.6, u) + pY * 0.45,
+          MathUtils.lerp(7.6, 6.2, u) * distScale
+        );
+        lookAtTarget.set(
+          MathUtils.lerp(-0.4, 0.2, u),
+          MathUtils.lerp(-0.45, -1.25, u),
+          0
+        );
+      } else {
+        const u = (s - 0.68) / 0.32;
+        targetCamPos.set(
+          MathUtils.lerp(2.8, 0.0, u) + pX * 0.7,
+          MathUtils.lerp(3.6, 2.15, u) + pY * 0.4,
+          MathUtils.lerp(6.2, 8.2, u) * distScale
+        );
+        lookAtTarget.set(0, MathUtils.lerp(-1.25, -0.5, u), 0);
+      }
 
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const aspect = size.width / Math.max(size.height, 1);
-    const isPortrait = aspect < 0.85;
-    const isNarrow = aspect < 1.2;
+      const brandPunch =
+        brandAge >= 0 && brandAge < 1.15
+          ? Math.sin(Math.PI * Math.pow(brandAge / 1.15, 0.58))
+          : 0;
+      targetCamPos.z -= brandPunch * 0.55;
 
-    // Pull camera back on portrait/mobile so full 3D composition fits comfortably
-    const distScale = isPortrait ? 1.48 : isNarrow ? 1.2 : 1.0;
+      camera.position.lerp(targetCamPos, dt * 3.2);
+      currentLookAt.lerp(lookAtTarget, dt * 3.8);
+      camera.lookAt(currentLookAt);
 
-    const s = spatialWorldState.scrollProgress; // 0..1
-    const px = spatialWorldState.pointerX;
-    const py = spatialWorldState.pointerY;
-
-    // 4-zone choreographed spatial journey
-    if (s < 0.33) {
-      // Zone 1: Hero — cinematic front-3/4 view of monolith + kinetic matrix
-      const u = s / 0.33;
-      targetPos.set(
-        THREE.MathUtils.lerp(0.3, -2.4, u) + px * 0.85,
-        THREE.MathUtils.lerp(1.55, 2.35, u) + py * 0.45,
-        THREE.MathUtils.lerp(6.8, 7.6, u) * distScale
-      );
-      lookAtTarget.set(
-        THREE.MathUtils.lerp(0, -0.4, u),
-        THREE.MathUtils.lerp(0.25, -0.45, u),
-        0
-      );
-    } else if (s < 0.68) {
-      // Zone 2: Work Showcase — dramatic sweeping architectural low flyover
-      const u = (s - 0.33) / 0.35;
-      targetPos.set(
-        THREE.MathUtils.lerp(-2.4, 2.8, u) + px * 0.9,
-        THREE.MathUtils.lerp(2.35, 3.6, u) + py * 0.45,
-        THREE.MathUtils.lerp(7.6, 6.2, u) * distScale
-      );
-      lookAtTarget.set(
-        THREE.MathUtils.lerp(-0.4, 0.2, u),
-        THREE.MathUtils.lerp(-0.45, -1.25, u),
-        0
-      );
-    } else {
-      // Zone 3 & 4: Interactive Stack Matrix -> Calm Horizon Contact view
-      const u = (s - 0.68) / 0.32;
-      targetPos.set(
-        THREE.MathUtils.lerp(2.8, 0.0, u) + px * 0.7,
-        THREE.MathUtils.lerp(3.6, 2.15, u) + py * 0.4,
-        THREE.MathUtils.lerp(6.2, 8.2, u) * distScale
-      );
-      lookAtTarget.set(0, THREE.MathUtils.lerp(-1.25, -0.5, u), 0);
-    }
-
-    const brandAge = (performance.now() - spatialWorldState.brandPulseTime) / 1000;
-    const brandPunch =
-      brandAge >= 0 && brandAge < 1.15
-        ? Math.sin(Math.PI * Math.pow(brandAge / 1.15, 0.58))
-        : 0;
-    targetPos.z -= brandPunch * 0.55;
-
-    camera.position.lerp(targetPos, dt * 3.2);
-    currentLookAt.lerp(lookAtTarget, dt * 3.8);
-    camera.lookAt(currentLookAt);
-
-    if (accentLightRef.current) {
-      const liveHex =
-        spatialWorldState.accentHex ||
-        (theme === "dark" ? "#C8FF2E" : "#1847FF");
-      accentLightRef.current.color.set(liveHex);
-      accentLightRef.current.position.set(px * 5.2, 1.8 + py * 2.2, 3.2);
-      accentLightRef.current.intensity =
+      accentLight.color.set(liveHex);
+      accentLight.position.set(pX * 5.2, 1.8 + pY * 2.2, 3.2);
+      accentLight.intensity =
         (spatialWorldState.holding ? 32 : 16) + brandPunch * 20;
-    }
-  });
 
-  return (
-    <pointLight
-      ref={accentLightRef}
-      position={[0, 2, 3]}
-      intensity={16}
-      distance={16}
-    />
-  );
-}
+      renderer.render(scene, camera);
+    };
 
-function SpatialWorldInner({ theme, physicsMode }: WorldSceneProps) {
-  const bgHex = theme === "dark" ? "#050608" : "#ECEAE4";
-
-  return (
-    <>
-      <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[bgHex, 6.5, 22]} />
-
-      <ambientLight intensity={theme === "dark" ? 0.35 : 0.85} />
-      <directionalLight
-        position={[5, 8, 5]}
-        intensity={theme === "dark" ? 1.9 : 2.1}
-        color={theme === "dark" ? "#EEF4FF" : "#FFFFFF"}
-      />
-      <directionalLight
-        position={[-5, 3, -4]}
-        intensity={theme === "dark" ? 1.1 : 0.7}
-        color={theme === "dark" ? "#8AA4FF" : "#D6D2C8"}
-      />
-
-      <ResponsiveCameraRig theme={theme} />
-      <ArticulatedMonolithCluster theme={theme} physicsMode={physicsMode} />
-      <KineticPillarMatrix theme={theme} physicsMode={physicsMode} />
-
-      <Environment resolution={128}>
-        <Lightformer
-          form="rect"
-          intensity={theme === "dark" ? 3.2 : 2.2}
-          color="#FFFFFF"
-          scale={[12, 3, 1]}
-          position={[0, 6, 4]}
-          rotation={[Math.PI / 3, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={theme === "dark" ? 2.6 : 1.4}
-          color={theme === "dark" ? "#C8FF2E" : "#1847FF"}
-          scale={[6, 2.2, 1]}
-          position={[-6, 1, -2]}
-          rotation={[0, Math.PI / 2, 0]}
-        />
-        <Lightformer
-          form="ring"
-          intensity={1.8}
-          color="#DDE6FF"
-          scale={6}
-          position={[6, 2, -2]}
-          rotation={[0, -Math.PI / 2, 0]}
-        />
-      </Environment>
-    </>
-  );
-}
-
-export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
-  const [webglOk, setWebglOk] = useState(true);
-
-  useEffect(() => {
+    // Global passive listeners for scroll & tactile pointer gestures
     const updateScroll = () => {
       const maxScroll = Math.max(
         document.documentElement.scrollHeight - window.innerHeight,
         1
       );
-      spatialWorldState.scrollProgress = THREE.MathUtils.clamp(
+      spatialWorldState.scrollProgress = MathUtils.clamp(
         window.scrollY / maxScroll,
         0,
         1
       );
+      if (reducedMotion) {
+        renderFrame(performance.now(), 0.016);
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      spatialWorldState.pointerX = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+      spatialWorldState.pointerX =
+        (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
       spatialWorldState.pointerY =
         -((e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1);
     };
 
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      // Don't hijack clicks on buttons, inputs, links, or interactive modals
       if (
         target?.closest(
           "button, a, input, textarea, select, [data-interactive='true']"
@@ -629,58 +776,122 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       spatialWorldState.holding = false;
     };
 
+    let resizeTimer: number | null = null;
+    const onResize = () => {
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        viewportW = container.clientWidth || window.innerWidth;
+        viewportH = container.clientHeight || window.innerHeight;
+        camera.aspect = viewportW / Math.max(viewportH, 1);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+        renderer.setSize(viewportW, viewportH, false);
+        if (reducedMotion) {
+          renderFrame(performance.now(), 0.016);
+        }
+      }, 120);
+    };
+
     updateScroll();
+
+    // Render initial frame immediately and reveal smoothly
+    renderFrame(performance.now(), 0.016);
+    setReady(true);
+
+    // Adaptive animation loop (pauses in background tabs; paces frames on slow GPUs)
+    let rafId = 0;
+    let lastTime = performance.now();
+    let minFrameInterval = compactQuality ? 33 : 0; // ~30fps on compact mobile, uncapped 60fps on desktop
+    let slowFrameStreak = 0;
+
+    const loop = (now: number) => {
+      rafId = requestAnimationFrame(loop);
+      if (document.hidden) return;
+
+      const elapsedSinceLast = now - lastTime;
+      if (minFrameInterval > 0 && elapsedSinceLast < minFrameInterval) {
+        return;
+      }
+
+      const dt = Math.min(elapsedSinceLast / 1000, 0.05);
+      lastTime = now;
+
+      const workStart = performance.now();
+      renderFrame(now, dt);
+      const workMs = performance.now() - workStart;
+
+      // If frames consistently take > 24ms (e.g. software WebGL or busy low-end GPU),
+      // gently step down cadence so main-thread interactions stay silky smooth.
+      if (workMs > 24) {
+        slowFrameStreak++;
+        if (slowFrameStreak >= 4) {
+          minFrameInterval = Math.min(66, Math.max(minFrameInterval, 42));
+        }
+      } else if (slowFrameStreak > 0) {
+        slowFrameStreak--;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastTime = performance.now();
+      }
+    };
+
+    if (!reducedMotion) {
+      rafId = requestAnimationFrame(loop);
+    }
+
     window.addEventListener("scroll", updateScroll, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onPointerUp, { passive: true });
     window.addEventListener("pointercancel", onPointerUp, { passive: true });
     window.addEventListener("blur", onPointerUp);
+    window.addEventListener("resize", onResize, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
+      applySettingsRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       window.removeEventListener("scroll", updateScroll);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
       window.removeEventListener("blur", onPointerUp);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+
+      pillarGeom.dispose();
+      pillarMat.dispose();
+      coreGeom.dispose();
+      coreMat.dispose();
+      glassMat.dispose();
+      metalMat.dispose();
+      blueprintGlassMat.dispose();
+      blueprintMetalMat.dispose();
+      for (const g of slabGeometries) g.dispose();
+      envTexture?.dispose();
+      renderer.dispose();
+      if (canvasEl.parentNode === container) {
+        container.removeChild(canvasEl);
+      }
     };
   }, []);
 
   if (!webglOk) {
-    return (
-      <div
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          background:
-            theme === "dark"
-              ? "radial-gradient(circle at 50% 40%, #141A24 0%, #050608 75%)"
-              : "radial-gradient(circle at 50% 40%, #FFFFFF 0%, #ECEAE4 75%)",
-        }}
-      />
-    );
+    return null;
   }
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen overflow-hidden"
+      ref={containerRef}
+      className={`pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen overflow-hidden transition-opacity duration-700 ${
+        ready ? "opacity-100" : "opacity-0"
+      }`}
       aria-hidden="true"
-    >
-      <Canvas
-        dpr={[1, 1.75]}
-        camera={{ position: [0.3, 1.55, 6.8], fov: 44 }}
-        gl={{
-          antialias: true,
-          powerPreference: "high-performance",
-        }}
-        onCreated={({ gl }) => {
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.1;
-        }}
-        onError={() => setWebglOk(false)}
-      >
-        <SpatialWorldInner theme={theme} physicsMode={physicsMode} />
-      </Canvas>
-    </div>
+    />
   );
 }

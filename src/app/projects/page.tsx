@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowUpRight, ExternalLink, Github } from "lucide-react";
@@ -15,7 +16,7 @@ import {
   serializeJsonLd,
 } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const [profile, projects] = await Promise.all([
@@ -144,13 +145,16 @@ export default async function ProjectsArchivePage() {
                     >
                       {project.coverImage ? (
                         <div className="relative h-full w-full">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
+                          <Image
                             src={project.coverImage}
                             alt={`${project.title} — ${project.subtitle || project.category} by ${profile.name}`}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            fill
+                            sizes="(max-width: 768px) 100vw, 50vw"
+                            unoptimized={
+                              project.coverImage.startsWith("data:") ||
+                              project.coverImage.endsWith(".svg")
+                            }
+                            className="object-cover transition-transform duration-700 group-hover:scale-105"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                         </div>

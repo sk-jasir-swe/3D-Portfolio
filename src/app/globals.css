@@ -19,7 +19,8 @@
   --line-strong: rgba(244, 245, 247, 0.26);
   --accent: #c8ff2e;
   --accent-ink: #050608;
-  --glass-bg: rgba(10, 12, 16, 0.56);
+  --glass-bg: rgba(10, 12, 16, 0.84);
+  --glass-bg-desktop: rgba(10, 12, 16, 0.62);
 }
 
 [data-theme="light"] {
@@ -33,7 +34,8 @@
   --line-strong: rgba(13, 15, 19, 0.3);
   --accent: #1847ff;
   --accent-ink: #ffffff;
-  --glass-bg: rgba(244, 242, 237, 0.68);
+  --glass-bg: rgba(244, 242, 237, 0.88);
+  --glass-bg-desktop: rgba(244, 242, 237, 0.72);
 }
 
 html,
@@ -49,12 +51,24 @@ body {
   font-family: var(--font-display), "Syne", system-ui, sans-serif;
 }
 
-/* Tactile glass dock surface */
+/* Skip layout/paint of offscreen sections until scrolled near */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 680px;
+}
+
+/* Tactile glass dock surface (fast translucent fill on mobile, GPU blur on desktop) */
 .spatial-glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
   border-color: var(--line);
+}
+
+@media (min-width: 768px) {
+  .spatial-glass {
+    background: var(--glass-bg-desktop);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 /* Machined 3D beveled brand plaque (dark anodized titanium / light architectural ceramic) */
@@ -62,7 +76,7 @@ body {
   position: relative;
   border: 1px solid transparent;
   background:
-    linear-gradient(180deg, rgba(30, 34, 44, 0.88) 0%, rgba(11, 13, 18, 0.94) 100%)
+    linear-gradient(180deg, rgba(30, 34, 44, 0.92) 0%, rgba(11, 13, 18, 0.96) 100%)
       padding-box,
     linear-gradient(
         180deg,
@@ -71,8 +85,6 @@ body {
         rgba(255, 255, 255, 0.05) 100%
       )
       border-box;
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(0, 0, 0, 0.72),
@@ -85,6 +97,13 @@ body {
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
     background 220ms ease;
+}
+
+@media (min-width: 768px) {
+  .brand-plaque-3d {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 .brand-plaque-3d:hover {
@@ -158,7 +177,7 @@ body {
 .hardware-bezel-3d {
   border: 1px solid transparent;
   background:
-    linear-gradient(180deg, rgba(24, 27, 36, 0.84) 0%, rgba(10, 12, 16, 0.9) 100%)
+    linear-gradient(180deg, rgba(24, 27, 36, 0.9) 0%, rgba(10, 12, 16, 0.95) 100%)
       padding-box,
     linear-gradient(
         180deg,
@@ -167,8 +186,6 @@ body {
         rgba(255, 255, 255, 0.04) 100%
       )
       border-box;
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(0, 0, 0, 0.65),
@@ -180,6 +197,13 @@ body {
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
     color 160ms ease;
+}
+
+@media (min-width: 768px) {
+  .hardware-bezel-3d {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 .hardware-bezel-3d-btn:hover {
@@ -302,10 +326,88 @@ body {
     0 4px 10px -4px rgba(24, 71, 255, 0.3);
 }
 
-/* Subtle architectural cinema film grain overlay */
-.architectural-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  background-size: 220px 220px;
+/* Instant zero-JS studio architectural backdrop (matches 3D world lighting) */
+.spatial-backdrop {
+  background:
+    radial-gradient(
+      ellipse 78% 58% at 50% 42%,
+      rgba(200, 255, 46, 0.1) 0%,
+      rgba(22, 27, 40, 0.68) 42%,
+      #050608 100%
+    ),
+    linear-gradient(rgba(244, 245, 247, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 245, 247, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+[data-theme="light"] .spatial-backdrop {
+  background:
+    radial-gradient(
+      ellipse 78% 58% at 50% 42%,
+      rgba(24, 71, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.82) 45%,
+      #eceae4 100%
+    ),
+    linear-gradient(rgba(13, 15, 19, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 15, 19, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+/* Lightweight GPU-composited UI panel/modal transitions */
+@keyframes panel-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes backdrop-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.panel-fade-in {
+  animation: panel-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.backdrop-fade-in {
+  animation: backdrop-fade-in 160ms ease-out both;
+}
+
+.drawer-slide-in {
+  animation: drawer-slide-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.modal-fade-in {
+  animation: modal-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Specular light sweep clipped across the machined plaque surface */
@@ -409,7 +511,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .brand-plaque-glint,
   .brand-plaque-echo,
-  .brand-char-track-rolling {
+  .brand-char-track-rolling,
+  .panel-fade-in,
+  .backdrop-fade-in,
+  .drawer-slide-in,
+  .modal-fade-in {
     animation: none !important;
   }
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import React, { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUpRight, Hand } from "lucide-react";
 import type { ProfileRecord } from "@/types/portfolio";
 import { playDetentTick, playMechanicalClick } from "@/lib/sound-engine";
@@ -20,69 +19,73 @@ export function HeroStage({
   projectCount,
   onHireClick,
 }: HeroStageProps) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
-  const titleY = useTransform(scrollYProgress, [0, 1], [0, -68]);
-  const titleOpacity = useTransform(scrollYProgress, [0, 0.72], [1, 0.14]);
-  const titleLetterSpacing = useTransform(
-    scrollYProgress,
-    [0, 1],
-    ["-0.045em", "-0.01em"]
-  );
+  // GPU-composited scroll parallax (transform + opacity only, zero layout reflow on mount)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    let rafId = 0;
+    const applyParallax = () => {
+      rafId = 0;
+      const el = titleRef.current;
+      if (!el) return;
+      const vh = Math.max(window.innerHeight, 1);
+      const progress = Math.min(Math.max(window.scrollY / vh, 0), 1);
+      const y = -68 * progress;
+      const opacity = Math.max(0.14, 1 - (progress / 0.72) * 0.86);
+      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+      el.style.opacity = opacity.toFixed(3);
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(applyParallax);
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   return (
     <section
-      ref={sectionRef}
       id="top"
       data-cursor="HOLD"
       className="relative flex min-h-[100dvh] w-full flex-col justify-between px-4 pb-24 pt-20 sm:px-6 md:px-10 md:pb-24 md:pt-24"
     >
-      {/* Top Monumental Display Identity — stays open in the middle so the full 3D monolith shines */}
+      {/* Top Monumental Display Identity — paints immediately in SSR HTML for instant FCP/LCP */}
       <div className="mx-auto w-full max-w-[1600px]">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]"
-        >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
           <span className="font-mono uppercase tracking-[0.14em]">
-            {profile.name} · {profile.role} · {profile.location}
+            {profile.location}
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em]">
             <Hand className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span>Press &amp; hold anywhere to explode 3D</span>
           </span>
-        </motion.div>
+        </div>
 
-        <motion.h1
-          style={{
-            y: titleY,
-            opacity: titleOpacity,
-            letterSpacing: titleLetterSpacing,
-          }}
-          className="mt-3 font-display text-[clamp(2.85rem,9.6vw,8.6rem)] font-extrabold leading-[0.88] uppercase text-[var(--ink)] select-none will-change-transform"
+        <h1
+          ref={titleRef}
+          className="mt-2.5 text-[var(--ink)] select-none will-change-transform"
         >
-          {HERO_LINES.map((line, idx) => (
-            <span key={line} className="block overflow-hidden py-[0.04em]">
-              <motion.span
-                initial={{ y: "112%", opacity: 0.2 }}
-                animate={{ y: "0%", opacity: 1 }}
-                transition={{
-                  duration: 0.95,
-                  delay: 0.12 + idx * 0.11,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="block"
-              >
+          <span className="mb-2.5 block font-mono text-xs font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            {profile.name} · {profile.role} Portfolio
+          </span>
+          <span className="block font-display text-[clamp(2.85rem,9.6vw,8.6rem)] font-extrabold leading-[0.88] tracking-[-0.045em] uppercase">
+            {HERO_LINES.map((line) => (
+              <span key={line} className="block py-[0.04em]">
                 {line}
-              </motion.span>
-            </span>
-          ))}
-        </motion.h1>
+              </span>
+            ))}
+          </span>
+        </h1>
       </div>
 
       {/* Center Open 3D Stage Window — lets the full-screen 3D sculpture breathe unobstructed */}
@@ -90,12 +93,7 @@ export function HeroStage({
 
       {/* Bottom Interactive Editorial Bar */}
       <div className="mx-auto w-full max-w-[1600px]">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.85, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end"
-        >
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="spatial-glass max-w-xl rounded-2xl border p-5 sm:p-6">
             <p className="text-base leading-relaxed text-[var(--ink)] sm:text-lg md:text-xl font-medium">
               {profile.tagline}
@@ -145,7 +143,7 @@ export function HeroStage({
               </button>
             </MagneticButton>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

@@ -12,7 +12,6 @@ export function MagneticCursor() {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    // Only enable on desktop / fine pointer devices
     if (
       typeof window === "undefined" ||
       !window.matchMedia("(pointer: fine)").matches
@@ -27,34 +26,13 @@ export function MagneticCursor() {
     let ry = my;
     let rafId = 0;
 
-    const onMove = (e: MouseEvent) => {
-      mx = e.clientX;
-      my = e.clientY;
-      setVisible(true);
-
-      const target = e.target as HTMLElement | null;
-      const isControl = Boolean(target?.closest("a, button, input, textarea, select"));
-      const tagged = target?.closest("[data-cursor]") as HTMLElement | null;
-
-      if (isControl) {
-        setLabel("");
-        setInteractiveHover(true);
-      } else if (tagged) {
-        setLabel(tagged.getAttribute("data-cursor") || "");
-        setInteractiveHover(false);
-      } else {
-        setLabel("");
-        setInteractiveHover(false);
-      }
-    };
-
-    const onDown = () => setPressed(true);
-    const onUp = () => setPressed(false);
-    const onLeave = () => setVisible(false);
+    let lastVisible = false;
+    let lastLabel = "";
+    let lastInteractive = false;
 
     const tick = () => {
-      rx += (mx - rx) * 0.16;
-      ry += (my - ry) * 0.16;
+      rx += (mx - rx) * 0.18;
+      ry += (my - ry) * 0.18;
 
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
@@ -62,17 +40,70 @@ export function MagneticCursor() {
       if (ringRef.current) {
         ringRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
       }
-      rafId = requestAnimationFrame(tick);
+
+      if (Math.abs(mx - rx) > 0.25 || Math.abs(my - ry) > 0.25) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rx = mx;
+        ry = my;
+        if (ringRef.current) {
+          ringRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+        }
+        rafId = 0;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const scheduleTick = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX;
+      my = e.clientY;
+      scheduleTick();
+
+      if (!lastVisible) {
+        lastVisible = true;
+        setVisible(true);
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isControl = Boolean(
+        target?.closest("a, button, input, textarea, select")
+      );
+      const tagged = !isControl
+        ? (target?.closest("[data-cursor]") as HTMLElement | null)
+        : null;
+
+      const nextLabel = tagged ? tagged.getAttribute("data-cursor") || "" : "";
+      if (nextLabel !== lastLabel) {
+        lastLabel = nextLabel;
+        setLabel(nextLabel);
+      }
+      if (isControl !== lastInteractive) {
+        lastInteractive = isControl;
+        setInteractiveHover(isControl);
+      }
+    };
+
+    const onDown = () => setPressed(true);
+    const onUp = () => setPressed(false);
+    const onLeave = () => {
+      if (lastVisible) {
+        lastVisible = false;
+        setVisible(false);
+      }
+    };
+
     window.addEventListener("mousemove", onMove, { passive: true });
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("mouseup", onUp);
+    window.addEventListener("mousedown", onDown, { passive: true });
+    window.addEventListener("mouseup", onUp, { passive: true });
     document.addEventListener("mouseleave", onLeave);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);

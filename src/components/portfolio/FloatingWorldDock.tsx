@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
 import { Box, Disc, Orbit, Sparkles, Waves } from "lucide-react";
 import {
   triggerSpatialShockwave,
@@ -18,22 +17,22 @@ interface FloatingWorldDockProps {
   onPhysicsChange: (mode: WorldPhysicsMode) => void;
 }
 
+const MODES: Array<{
+  id: WorldPhysicsMode;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "wave", label: "Wave", shortLabel: "Wave", icon: Waves },
+  { id: "gravity", label: "Gravity", shortLabel: "Grav", icon: Disc },
+  { id: "vortex", label: "Vortex", shortLabel: "Vortex", icon: Orbit },
+  { id: "blueprint", label: "Blueprint", shortLabel: "CAD", icon: Box },
+];
+
 export function FloatingWorldDock({
   physicsMode,
   onPhysicsChange,
 }: FloatingWorldDockProps) {
-  const modes: Array<{
-    id: WorldPhysicsMode;
-    label: string;
-    shortLabel: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: "wave", label: "Wave", shortLabel: "Wave", icon: Waves },
-    { id: "gravity", label: "Gravity", shortLabel: "Grav", icon: Disc },
-    { id: "vortex", label: "Vortex", shortLabel: "Vortex", icon: Orbit },
-    { id: "blueprint", label: "Blueprint", shortLabel: "CAD", icon: Box },
-  ];
-
   return (
     <div
       data-interactive="true"
@@ -42,7 +41,7 @@ export function FloatingWorldDock({
       <div className="hardware-bezel-3d flex items-center gap-0.5 rounded-full p-1 sm:gap-1 sm:p-1.5">
         {/* 3D Physics & CAD Mode Switcher */}
         <div className="flex items-center gap-0.5">
-          {modes.map((m) => {
+          {MODES.map((m) => {
             const Icon = m.icon;
             const active = physicsMode === m.id;
             return (
@@ -58,19 +57,12 @@ export function FloatingWorldDock({
                     playDetentTick();
                   }
                 }}
-                className={`relative inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer sm:gap-1.5 sm:px-3.5 ${
+                className={`relative inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 cursor-pointer sm:gap-1.5 sm:px-3.5 ${
                   active
-                    ? "text-[var(--surface)]"
+                    ? "bg-[var(--ink)] text-[var(--surface)]"
                     : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="dock-active-mode"
-                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--ink)]"
-                  />
-                )}
                 <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
                 <span className="relative z-10 hidden sm:inline">
                   {m.label}

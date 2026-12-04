@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Briefcase, Check, FileText, MapPin } from "lucide-react";
 import type { ProfileRecord } from "@/types/portfolio";
 import { triggerSpatialShockwave } from "@/lib/spatial-events";
@@ -21,7 +20,7 @@ export function ExperienceSection({ profile }: { profile: ProfileRecord }) {
   return (
     <section
       id="journey"
-      className="relative z-10 px-4 py-16 sm:px-6 md:px-10 md:py-24"
+      className="cv-auto relative z-10 px-4 py-16 sm:px-6 md:px-10 md:py-24"
     >
       <div className="mx-auto max-w-[1600px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -97,14 +96,7 @@ export function ExperienceSection({ profile }: { profile: ProfileRecord }) {
 
             {/* Active Milestone Details */}
             <div className="spatial-glass rounded-3xl border p-6 sm:p-8 lg:col-span-7">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={active.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
+              <div key={active.id} className="panel-fade-in">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-5">
                     <div>
                       <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
@@ -145,8 +137,7 @@ export function ExperienceSection({ profile }: { profile: ProfileRecord }) {
                       ))}
                     </ul>
                   )}
-                </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
           </div>
         )}

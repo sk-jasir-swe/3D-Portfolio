@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -44,13 +44,16 @@ function ProjectVisual({
   if (project.coverImage) {
     return (
       <div className="relative h-full w-full overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={project.coverImage}
           alt={`${project.title} — ${project.subtitle || project.category} project preview`}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          fill
+          sizes="(max-width: 768px) 92vw, 680px"
+          unoptimized={
+            project.coverImage.startsWith("data:") ||
+            project.coverImage.endsWith(".svg")
+          }
+          className="object-cover transition-transform duration-700 group-hover:scale-105"
           draggable={false}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
@@ -98,10 +101,10 @@ export function SpatialWorkSection({
   const [category, setCategory] = useState<"All" | ProjectCategory>("All");
   const [viewMode, setViewMode] = useState<"stage" | "grid">("stage");
   const [activeIdx, setActiveIdx] = useState(0);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [sheen, setSheen] = useState({ x: 50, y: 20, active: false });
   const dragStartX = useRef<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const centerCardRef = useRef<HTMLElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
 
   const filtered = useMemo(() => {
     if (category === "All") return projects;
@@ -168,12 +171,29 @@ export function SpatialWorkSection({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [keyboardDisabled, viewMode, filtered.length, safeIdx, goTo]);
 
-  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width;
-    const ny = (e.clientY - rect.top) / rect.height;
-    setTilt({ rx: -(ny - 0.5) * 10, ry: (nx - 0.5) * 12 });
-    setSheen({ x: nx * 100, y: ny * 100, active: true });
+  const resetCardTilt = useCallback(() => {
+    if (centerCardRef.current) {
+      centerCardRef.current.style.transform =
+        "translate3d(0%, 0, 0) scale(1) rotateY(0deg) rotateX(0deg)";
+    }
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "0";
+    }
+  }, []);
+
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const el = centerCardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    const ny = (e.clientY - rect.top) / Math.max(rect.height, 1);
+    const rx = (-(ny - 0.5) * 10).toFixed(2);
+    const ry = ((nx - 0.5) * 12).toFixed(2);
+    el.style.transform = `translate3d(0%, 0, 0) scale(1) rotateY(${ry}deg) rotateX(${rx}deg)`;
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "1";
+      sheenRef.current.style.background = `radial-gradient(420px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(255, 255, 255, 0.13), transparent 62%)`;
+    }
   };
 
   return (
@@ -182,10 +202,9 @@ export function SpatialWorkSection({
       id="work"
       onMouseLeave={() => {
         setSpatialAccentTint(null);
-        setTilt({ rx: 0, ry: 0 });
-        setSheen((prev) => ({ ...prev, active: false }));
+        resetCardTilt();
       }}
-      className="relative z-10 px-4 pb-28 pt-20 sm:px-6 md:px-10 md:pb-32 md:pt-28"
+      className="cv-auto relative z-10 px-4 pb-28 pt-20 sm:px-6 md:px-10 md:pb-32 md:pt-28"
     >
       <div className="mx-auto max-w-[1600px]">
         {/* Section Heading + Controls */}
@@ -313,20 +332,17 @@ export function SpatialWorkSection({
                 if (!isVisible && filtered.length > 2) return null;
 
                 return (
-                  <motion.article
+                  <article
                     key={proj.id}
-                    animate={{
-                      x: `${offset * 68}%`,
-                      scale: isCenter ? 1 : 0.82,
-                      rotateY: isCenter ? tilt.ry : offset * -24,
-                      rotateX: isCenter ? tilt.rx : 0,
+                    ref={(el) => {
+                      if (isCenter) centerCardRef.current = el;
+                    }}
+                    style={{
+                      transform: isCenter
+                        ? "translate3d(0%, 0, 0) scale(1) rotateY(0deg) rotateX(0deg)"
+                        : `translate3d(${offset * 68}%, 0, 0) scale(0.82) rotateY(${offset * -24}deg)`,
                       opacity: isCenter ? 1 : 0.42,
                       zIndex: isCenter ? 20 : 10 - Math.abs(offset),
-                    }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 210,
-                      damping: 26,
                     }}
                     onMouseEnter={() => {
                       if (isCenter && proj.accentColor) {
@@ -334,14 +350,7 @@ export function SpatialWorkSection({
                       }
                     }}
                     onMouseMove={isCenter ? handleStageMouseMove : undefined}
-                    onMouseLeave={
-                      isCenter
-                        ? () => {
-                            setTilt({ rx: 0, ry: 0 });
-                            setSheen((prev) => ({ ...prev, active: false }));
-                          }
-                        : undefined
-                    }
+                    onMouseLeave={isCenter ? resetCardTilt : undefined}
                     onClick={() => {
                       if (!isCenter) {
                         goTo(idx);
@@ -351,21 +360,18 @@ export function SpatialWorkSection({
                       }
                     }}
                     data-cursor={isCenter ? "OPEN" : "FOCUS"}
-                    className={`group absolute w-[92%] max-w-[680px] cursor-pointer overflow-hidden rounded-3xl border shadow-2xl transition-colors ${
+                    className={`group absolute w-[92%] max-w-[680px] cursor-pointer overflow-hidden rounded-3xl border shadow-2xl transition-[transform,opacity,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
                       isCenter
-                        ? "border-[var(--line-strong)] bg-[var(--surface-solid)]/90 backdrop-blur-2xl"
-                        : "hidden md:block border-[var(--line)] bg-[var(--surface-solid)]/65 backdrop-blur-md"
+                        ? "border-[var(--line-strong)] bg-[var(--surface-solid)]/92 md:backdrop-blur-md"
+                        : "hidden md:block border-[var(--line)] bg-[var(--surface-solid)]/75 md:backdrop-blur-sm"
                     }`}
                   >
                     {/* Cursor-tracked specular studio glass sheen */}
                     {isCenter && (
                       <div
+                        ref={sheenRef}
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
-                        style={{
-                          opacity: sheen.active ? 1 : 0,
-                          background: `radial-gradient(420px circle at ${sheen.x}% ${sheen.y}%, rgba(255, 255, 255, 0.13), transparent 62%)`,
-                        }}
+                        className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-300"
                       />
                     )}
                     {/* Visual Stage */}
@@ -454,7 +460,7 @@ export function SpatialWorkSection({
                         </div>
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>

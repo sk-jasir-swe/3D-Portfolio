@@ -54,7 +54,7 @@ export function StackLabSection({
     <section
       id="playground"
       onMouseLeave={() => setSpatialAccentTint(null)}
-      className="relative z-10 py-20 px-4 sm:px-6 md:px-10 md:py-28"
+      className="cv-auto relative z-10 py-20 px-4 sm:px-6 md:px-10 md:py-28"
     >
       <div className="mx-auto max-w-[1600px]">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
@@ -62,7 +62,7 @@ export function StackLabSection({
           <div className="spatial-glass flex flex-col justify-between rounded-3xl border p-6 sm:p-8 lg:col-span-5">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                About &amp; Stack
+                About {profile.name} · Portfolio &amp; Stack
               </p>
               <h2 className="mt-2 font-display text-3xl font-bold leading-[1.02] tracking-[-0.03em] text-[var(--ink)] sm:text-4xl md:text-5xl">
                 Full-stack depth, frontend feel.

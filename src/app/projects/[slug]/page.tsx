@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -23,7 +24,7 @@ import {
   serializeJsonLd,
 } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ProjectPageProps {
   params: Promise<{ slug: string }>;
@@ -265,12 +266,18 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
             {/* Visual Showcase */}
             {gallery.length > 0 ? (
               <section aria-label="Project gallery" className="space-y-4">
-                <div className="overflow-hidden rounded-3xl border border-[var(--line)] bg-black/50">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                <div className="relative aspect-[16/9] max-h-[540px] w-full overflow-hidden rounded-3xl border border-[var(--line)] bg-black/50">
+                  <Image
                     src={gallery[0]}
                     alt={`${project.title} primary interface preview — ${project.subtitle || project.category}`}
-                    className="max-h-[540px] w-full object-cover"
+                    fill
+                    priority
+                    sizes="(max-width: 1200px) 100vw, 1120px"
+                    unoptimized={
+                      gallery[0].startsWith("data:") ||
+                      gallery[0].endsWith(".svg")
+                    }
+                    className="object-cover"
                   />
                 </div>
                 {gallery.length > 1 && (
@@ -278,15 +285,17 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
                     {gallery.slice(1).map((src, i) => (
                       <div
                         key={`${src}-${i}`}
-                        className="overflow-hidden rounded-2xl border border-[var(--line)] bg-black/50"
+                        className="relative h-64 overflow-hidden rounded-2xl border border-[var(--line)] bg-black/50"
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <Image
                           src={src}
                           alt={`${project.title} screenshot ${i + 2}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-64 w-full object-cover"
+                          fill
+                          sizes="(max-width: 640px) 100vw, 560px"
+                          unoptimized={
+                            src.startsWith("data:") || src.endsWith(".svg")
+                          }
+                          className="object-cover"
                         />
                       </div>
                     ))}

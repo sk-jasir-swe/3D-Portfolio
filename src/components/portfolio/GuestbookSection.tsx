@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, PenLine, Send, X } from "lucide-react";
 import type { GuestbookEntryRecord } from "@/types/portfolio";
 import { triggerSpatialShockwave } from "@/lib/spatial-events";
@@ -67,7 +66,7 @@ export function GuestbookSection({ initialEntries }: GuestbookSectionProps) {
   return (
     <section
       id="guestbook"
-      className="relative z-10 px-4 py-14 sm:px-6 md:px-10 md:py-20"
+      className="cv-auto relative z-10 px-4 py-14 sm:px-6 md:px-10 md:py-20"
     >
       <div className="mx-auto max-w-[1600px]">
         <div className="spatial-glass rounded-3xl border p-6 sm:p-8">
@@ -116,16 +115,11 @@ export function GuestbookSection({ initialEntries }: GuestbookSectionProps) {
           )}
 
           {/* Collapsible Sign Form */}
-          <AnimatePresence>
-            {formOpen && (
-              <motion.form
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22 }}
-                onSubmit={handleSubmit}
-                className="overflow-hidden"
-              >
+          {formOpen && (
+            <form
+              onSubmit={handleSubmit}
+              className="panel-fade-in overflow-hidden"
+            >
                 <div className="mt-5 space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-solid)]/75 p-5">
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <input
@@ -197,9 +191,8 @@ export function GuestbookSection({ initialEntries }: GuestbookSectionProps) {
                     </button>
                   </div>
                 </div>
-              </motion.form>
-            )}
-          </AnimatePresence>
+              </form>
+          )}
 
           {/* Approved Guestbook Notes */}
           {initialEntries.length === 0 ? (

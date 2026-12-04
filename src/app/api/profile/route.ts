@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getProfile, updateProfile } from "@/lib/store";
 import { updateProfileSchema } from "@/lib/validators";
@@ -38,6 +39,9 @@ export async function PATCH(request: Request) {
     }
 
     const profile = await updateProfile(parsed.data);
+    revalidatePath("/");
+    revalidatePath("/projects");
+    revalidatePath("/projects/[slug]", "page");
     return NextResponse.json({ profile });
   } catch (err) {
     console.error("[PATCH /api/profile]", err);

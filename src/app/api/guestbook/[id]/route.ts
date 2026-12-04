@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { deleteGuestbookEntry, updateGuestbookEntry } from "@/lib/store";
 import { updateGuestbookSchema } from "@/lib/validators";
@@ -24,6 +25,7 @@ export async function PATCH(
     if (!entry) {
       return NextResponse.json({ error: "Entry not found" }, { status: 404 });
     }
+    revalidatePath("/");
     return NextResponse.json({ entry });
   } catch (err) {
     console.error("[PATCH /api/guestbook/[id]]", err);
@@ -49,6 +51,7 @@ export async function DELETE(
     if (!deleted) {
       return NextResponse.json({ error: "Entry not found" }, { status: 404 });
     }
+    revalidatePath("/");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[DELETE /api/guestbook/[id]]", err);

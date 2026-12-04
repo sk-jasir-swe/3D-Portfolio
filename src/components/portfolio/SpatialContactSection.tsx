@@ -191,7 +191,7 @@ export function SpatialContactSection({
   return (
     <section
       id="contact"
-      className="relative z-10 py-20 px-4 sm:px-6 md:px-10 md:py-28"
+      className="cv-auto relative z-10 py-20 px-4 sm:px-6 md:px-10 md:py-28"
     >
       <div className="mx-auto max-w-[1600px]">
         <div className="mb-10 max-w-2xl">

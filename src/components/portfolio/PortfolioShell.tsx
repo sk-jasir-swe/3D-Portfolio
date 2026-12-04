@@ -18,7 +18,6 @@ import {
   playToggleChime,
   setSoundEnabled,
 } from "@/lib/sound-engine";
-import { MagneticCursor } from "@/components/portfolio/MagneticCursor";
 import { SpatialHeader } from "@/components/portfolio/SpatialHeader";
 import { FloatingWorldDock } from "@/components/portfolio/FloatingWorldDock";
 import { HeroStage } from "@/components/portfolio/HeroStage";
@@ -28,13 +27,35 @@ import { ExperienceSection } from "@/components/portfolio/ExperienceSection";
 import { GuestbookSection } from "@/components/portfolio/GuestbookSection";
 import { SpatialContactSection } from "@/components/portfolio/SpatialContactSection";
 import { SpatialFooter } from "@/components/portfolio/SpatialFooter";
-import { ProjectCaseDrawer } from "@/components/portfolio/ProjectCaseDrawer";
-import { CommandPalette } from "@/components/portfolio/CommandPalette";
 
 const SpatialWorldCanvas = dynamic(
   () =>
     import("@/components/three/SpatialWorldCanvas").then(
       (mod) => mod.SpatialWorldCanvas
+    ),
+  { ssr: false }
+);
+
+const MagneticCursor = dynamic(
+  () =>
+    import("@/components/portfolio/MagneticCursor").then(
+      (mod) => mod.MagneticCursor
+    ),
+  { ssr: false }
+);
+
+const ProjectCaseDrawer = dynamic(
+  () =>
+    import("@/components/portfolio/ProjectCaseDrawer").then(
+      (mod) => mod.ProjectCaseDrawer
+    ),
+  { ssr: false }
+);
+
+const CommandPalette = dynamic(
+  () =>
+    import("@/components/portfolio/CommandPalette").then(
+      (mod) => mod.CommandPalette
     ),
   { ssr: false }
 );
@@ -61,10 +82,103 @@ export function PortfolioShell({
   const [contactMode, setContactMode] = useState<InquiryType>("hire");
   const [prefillSubject, setPrefillSubject] = useState("");
   const [prefillProjectType, setPrefillProjectType] = useState("");
+  const [mount3D, setMount3D] = useState(false);
+  const [mountCursor, setMountCursor] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  // Progressive 3D hydration: never block initial paint/LCP/hydration;
+  // load 3D immediately on any user interaction or once the browser is idle after load.
+  useEffect(() => {
+    let activated = false;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+
+    const activate = () => {
+      if (activated) return;
+      activated = true;
+      setMount3D(true);
+      cleanupListeners();
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener("pointerdown", activate);
+      window.removeEventListener("pointermove", activate);
+      window.removeEventListener("touchstart", activate);
+      window.removeEventListener("wheel", activate);
+      window.removeEventListener("scroll", activate);
+      window.removeEventListener("keydown", activate);
+      window.removeEventListener("load", scheduleIdle);
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        (
+          window as unknown as { cancelIdleCallback: (id: number) => void }
+        ).cancelIdleCallback(idleId);
+      }
+    };
+
+    const scheduleIdle = () => {
+      // Respect explicit Data Saver preference unless user interacts
+      const conn = (
+        navigator as Navigator & { connection?: { saveData?: boolean } }
+      ).connection;
+      if (conn?.saveData) return;
+
+      const isMobile = window.innerWidth < 768;
+      // Wait for initial paint, fonts, and hydration to settle cleanly
+      timerId = window.setTimeout(
+        () => {
+          if ("requestIdleCallback" in window) {
+            idleId = (
+              window as unknown as {
+                requestIdleCallback: (
+                  cb: () => void,
+                  opts?: { timeout: number }
+                ) => number;
+              }
+            ).requestIdleCallback(activate, { timeout: 2500 });
+          } else {
+            activate();
+          }
+        },
+        isMobile ? 2800 : 1400
+      );
+    };
+
+    window.addEventListener("pointerdown", activate, {
+      passive: true,
+      once: true,
+    });
+    window.addEventListener("pointermove", activate, {
+      passive: true,
+      once: true,
+    });
+    window.addEventListener("touchstart", activate, {
+      passive: true,
+      once: true,
+    });
+    window.addEventListener("wheel", activate, { passive: true, once: true });
+    window.addEventListener("scroll", activate, { passive: true, once: true });
+    window.addEventListener("keydown", activate, { once: true });
+
+    if (document.readyState === "complete") {
+      scheduleIdle();
+    } else {
+      window.addEventListener("load", scheduleIdle, { once: true });
+    }
+
+    return cleanupListeners;
+  }, []);
+
+  // Only load custom desktop cursor on fine-pointer devices after first mouse move
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const enable = () => setMountCursor(true);
+    window.addEventListener("mousemove", enable, { passive: true, once: true });
+    return () => window.removeEventListener("mousemove", enable);
+  }, []);
 
   useEffect(() => {
     if (window.location.hash) {
@@ -162,6 +276,7 @@ export function PortfolioShell({
   };
 
   const toggleTheme = () => {
+    setMount3D(true);
     setTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       playToggleChime(next === "light");
@@ -178,22 +293,29 @@ export function PortfolioShell({
     });
   };
 
+  const handlePhysicsChange = (mode: WorldPhysicsMode) => {
+    setMount3D(true);
+    setPhysicsMode(mode);
+  };
+
   return (
     <div
       data-theme={theme}
       className="relative min-h-screen w-full text-[var(--ink)]"
     >
-      {/* Full-Viewport Persistent Interactive 3D World */}
-      <SpatialWorldCanvas theme={theme} physicsMode={physicsMode} />
-
-      {/* Subtle Architectural Cinema Film Grain */}
+      {/* Instant zero-JS studio architectural backdrop */}
       <div
         aria-hidden="true"
-        className="architectural-grain pointer-events-none fixed inset-0 z-[5] opacity-[0.03] mix-blend-overlay"
+        className="spatial-backdrop pointer-events-none fixed inset-0 z-0"
       />
 
-      {/* Custom Magnetic Desktop Cursor */}
-      <MagneticCursor />
+      {/* Progressive Full-Viewport Interactive 3D World */}
+      {mount3D && (
+        <SpatialWorldCanvas theme={theme} physicsMode={physicsMode} />
+      )}
+
+      {/* Custom Magnetic Desktop Cursor (loaded only on desktop pointer devices) */}
+      {mountCursor && <MagneticCursor />}
 
       {/* Floating Machined Hardware Header */}
       <SpatialHeader
@@ -226,8 +348,11 @@ export function PortfolioShell({
           theme={theme}
           physicsMode={physicsMode}
           onSelectProject={(proj) => setDrawerProject(proj)}
-          onPhysicsChange={setPhysicsMode}
-          onSetTheme={setTheme}
+          onPhysicsChange={handlePhysicsChange}
+          onSetTheme={(next) => {
+            setMount3D(true);
+            setTheme(next);
+          }}
           onHireClick={() => scrollToHire()}
         />
 
@@ -248,40 +373,45 @@ export function PortfolioShell({
       {/* Floating Interactive 3D Physics & CAD Dock */}
       <FloatingWorldDock
         physicsMode={physicsMode}
-        onPhysicsChange={setPhysicsMode}
+        onPhysicsChange={handlePhysicsChange}
       />
 
-      {/* Project Case Study Drawer (shared by Work Stage, Terminal & Command Palette) */}
-      <ProjectCaseDrawer
-        project={drawerProject}
-        onClose={() => setDrawerProject(null)}
-        onBuildSimilar={handleBuildSimilar}
-        onMetricsUpdated={handleMetricsUpdated}
-      />
+      {/* Lazy-Loaded Project Case Study Drawer (only loaded when a project is opened) */}
+      {drawerProject && (
+        <ProjectCaseDrawer
+          project={drawerProject}
+          onClose={() => setDrawerProject(null)}
+          onBuildSimilar={handleBuildSimilar}
+          onMetricsUpdated={handleMetricsUpdated}
+        />
+      )}
 
-      {/* Monochrome Developer Command Palette (⌘K / Ctrl+K) */}
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        projects={projects}
-        profile={initialProfile}
-        theme={theme}
-        physicsMode={physicsMode}
-        soundOn={soundOn}
-        onSelectProject={(proj) => setDrawerProject(proj)}
-        onNavigateSection={scrollToSection}
-        onHireClick={() => scrollToHire()}
-        onToggleTheme={toggleTheme}
-        onToggleSound={toggleSound}
-        onPhysicsChange={(mode) => {
-          setPhysicsMode(mode);
-          triggerSpatialShockwave(0, 0);
-        }}
-        onPulse3D={() => {
-          triggerSpatialShockwave(0, 0);
-          playShockwaveThump();
-        }}
-      />
+      {/* Lazy-Loaded Monochrome Developer Command Palette (⌘K / Ctrl+K) */}
+      {paletteOpen && (
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          projects={projects}
+          profile={initialProfile}
+          theme={theme}
+          physicsMode={physicsMode}
+          soundOn={soundOn}
+          onSelectProject={(proj) => setDrawerProject(proj)}
+          onNavigateSection={scrollToSection}
+          onHireClick={() => scrollToHire()}
+          onToggleTheme={toggleTheme}
+          onToggleSound={toggleSound}
+          onPhysicsChange={(mode) => {
+            handlePhysicsChange(mode);
+            triggerSpatialShockwave(0, 0);
+          }}
+          onPulse3D={() => {
+            setMount3D(true);
+            triggerSpatialShockwave(0, 0);
+            playShockwaveThump();
+          }}
+        />
+      )}
     </div>
   );
 }
