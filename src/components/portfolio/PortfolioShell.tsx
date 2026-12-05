@@ -27,6 +27,7 @@ import { ExperienceSection } from "@/components/portfolio/ExperienceSection";
 import { GuestbookSection } from "@/components/portfolio/GuestbookSection";
 import { SpatialContactSection } from "@/components/portfolio/SpatialContactSection";
 import { SpatialFooter } from "@/components/portfolio/SpatialFooter";
+import { useSectionRefresh } from "./useSectionRefresh";
 
 const SpatialWorldCanvas = dynamic(
   () =>
@@ -121,19 +122,7 @@ export function PortfolioShell({
     return () => window.removeEventListener("mousemove", enable);
   }, []);
 
-  useEffect(() => {
-    if (window.location.hash) {
-      const targetId = window.location.hash.slice(1);
-      if (targetId && targetId !== "top") {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
-      }
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search
-      );
-    }
-  }, []);
+  useSectionRefresh();
 
   // Global ⌘K / Ctrl+K shortcut for Command Palette
   useEffect(() => {

@@ -376,7 +376,7 @@ export function InteractiveTerminal({
       id="terminal"
       data-interactive="true"
       onClick={() => inputRef.current?.focus()}
-      className="spatial-glass overflow-hidden rounded-3xl border"
+      className="spatial-glass scroll-mt-16 overflow-hidden rounded-3xl border md:scroll-mt-20"
     >
       {/* Terminal Top Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-5 py-3.5">
