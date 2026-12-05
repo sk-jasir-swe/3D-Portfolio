@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { FileText, Play, Sparkles } from "lucide-react";
 import type { ProfileRecord, ProjectRecord, SkillRecord } from "@/types/portfolio";
 import {
   setSpatialAccentTint,
@@ -57,6 +58,20 @@ export function StackLabSection({
       className="cv-auto relative z-10 py-20 px-4 sm:px-6 md:px-10 md:py-28"
     >
       <div className="mx-auto max-w-[1600px]">
+        <div className="relative isolate mb-6 grid overflow-hidden rounded-3xl border border-[#38434c] bg-[#0d141b] text-[#f3f5f7] sm:grid-cols-[1fr_40%] lg:mb-8">
+          <div className="z-10 p-5 sm:p-8">
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+              Stack the Slabs
+            </h2>
+            <p className="mt-2 max-w-sm text-sm text-[#bec8d2]">
+              Time each drop to build a tower of glass and metal. How high can you go?
+            </p>
+            <Link href="/playground/stack-the-slabs" prefetch={false} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#c8ff2e] px-5 text-sm font-semibold text-[#111805] hover:bg-[#daff75]">
+              <Play size={15} aria-hidden="true" /> Play Stack the Slabs
+            </Link>
+          </div>
+          <div aria-hidden="true" className="h-32 bg-[url('/games/stack-the-slabs.webp')] bg-cover bg-center sm:h-auto" />
+        </div>
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Left: Human Bio + Stats + Resume */}
           <div className="spatial-glass flex flex-col justify-between rounded-3xl border p-6 sm:p-8 lg:col-span-5">
