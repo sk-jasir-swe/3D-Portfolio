@@ -41,6 +41,26 @@
 }
 .stage canvas, .hitArea { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .hitArea { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.aimGuide, .floorLabel {
+  position: absolute; z-index: 1; bottom: 8px; left: 50%; transform: translateX(-50%);
+  border: 1px solid #45505b; border-radius: 10px; background: #0b111bef;
+  color: #eff4f7; font: .68rem/1.25 var(--font-mono), monospace; pointer-events: none;
+}
+.aimGuide { width: min(210px, 78%); text-align: center; padding: 5px 14px 8px; }
+.track { position: relative; margin: 6px 0 0; height: 5px; border-radius: 4px; background: #3f4957; }
+.zone { position: absolute; inset-block: 0; left: 50%; transform: translateX(-50%); background: #77894d; border-radius: inherit; }
+.track::after { content: ""; position: absolute; left: 50%; top: -3px; width: 2px; height: 11px; background: white; transform: translateX(-50%); }
+.marker { position: absolute; inset: 0; z-index: 1; will-change: transform; }
+.marker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: var(--lime); border: 1px solid #17200e; }
+.inspector { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; border-radius: inherit; }
+.inspector:active { cursor: grabbing; }
+.page .inspector:focus-visible { outline-offset: -4px; }
+.floorLabel { padding: 5px 10px; }
+.fullTower {
+  position: absolute; z-index: 2; right: 8px; top: 5px; min-height: 44px;
+  padding: 4px 10px; background: #101823ef; color: #eff4f7; border: 1px solid #556272;
+  border-radius: 10px; font-size: .75rem; cursor: pointer;
+}
 .status { position: absolute; z-index: 1; top: 12px; left: 12px; pointer-events: none; display: flex; gap: 8px; align-items: center; padding: 5px 10px; border: 1px solid #44505d; border-radius: 999px; background: #0c121ce6; color: #dce4eb; font-size: .68rem; }
 .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
 .controls { grid-area: controls; min-width: 0; }

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { ArrowLeft, Layers3, Pause, Play, RotateCcw, Trophy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { BASE, SAVE_KEY, flightOffset, landSlab, movingSlab, readSlabSave, type Slab } from "@/lib/slab-game";
-import { DISPLAY_TOWER, drawSlabs, type LandingEffect } from "./draw-slabs";
+import { BASE, FLIGHT_LIMIT, SAVE_KEY, flightOffset, landSlab, movingSlab, readSlabSave, type Slab } from "@/lib/slab-game";
+import { DISPLAY_TOWER, drawSlabs, sizeSlabCanvas, type LandingEffect } from "./draw-slabs";
+import { TowerReview } from "./TowerReview";
 import styles from "./slabs.module.css";
 
 type Mode = "loading" | "ready" | "playing" | "paused" | "over";
@@ -16,10 +17,12 @@ export function StackTheSlabs() {
   const [message, setMessage] = useState("");
   const [storageAvailable, setStorageAvailable] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
   const elapsed = useRef(0);
   const shownOffset = useRef<number | null>(null);
   const landing = useRef<LandingEffect | null>(null);
   const floor = tower.length - 1;
+  const targetSize = tower.length % 2 ? tower[floor].width : tower[floor].depth;
 
   useEffect(() => {
     function restore() {
@@ -110,20 +113,16 @@ export function StackTheSlabs() {
         const offset = flightOffset(scene.length, elapsed.current);
         if (mode === "playing") shownOffset.current = offset;
         active = movingSlab(top, scene.length, offset);
+        // Follow the direction the player sees on screen on both travel axes.
+        const screenOffset = scene.length % 2 ? offset : -offset;
+        if (marker.current) marker.current.style.transform = `translateX(${50 * screenOffset / FLIGHT_LIMIT}%)`;
       }
       drawSlabs(ctx, width, height, scene, active, reduce.matches ? null : landing.current, now);
     }
 
     function resize() {
       if (!canvas || !ctx) return;
-      const bounds = canvas.getBoundingClientRect();
-      width = bounds.width;
-      height = bounds.height;
-      if (!width || !height) return;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (width * height)));
-      canvas.width = Math.max(1, Math.round(width * ratio));
-      canvas.height = Math.max(1, Math.round(height * ratio));
-      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      ({ width, height } = sizeSlabCanvas(canvas, ctx));
       render(performance.now());
     }
 
@@ -159,7 +158,7 @@ export function StackTheSlabs() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const status = mode === "over" ? "No overlap. Round over."
+  const status = mode === "over" ? `Round over · ${floor} ${floor === 1 ? "floor" : "floors"}`
     : mode === "paused" ? "Paused · Floor " + floor
     : mode === "playing" ? (message ? message + " · Floor " + floor : "Aim for the base")
     : "Ready to play";
@@ -176,7 +175,7 @@ export function StackTheSlabs() {
         <div className={styles.layout}>
           <header className={styles.intro}>
             <h1>Stack the <span>Slabs</span></h1>
-            <p>Drop each slab onto the one below. Overhanging edges fall away.</p>
+            <p>{mode === "over" ? "Your finished tower, from base to top." : "Aim for the dashed outline. Only the part that overlaps stays on the tower."}</p>
           </header>
           <dl className={styles.scores}>
             <div><dt>Floors</dt><dd>{floor}</dd></div>
@@ -184,7 +183,14 @@ export function StackTheSlabs() {
           </dl>
           <div className={styles.stage}>
             <div className={styles.status} role="status"><i />{status}</div>
-            <canvas ref={canvasRef} aria-hidden="true" />
+            {mode === "over" ? <TowerReview tower={tower} /> : <canvas ref={canvasRef} aria-hidden="true" />}
+            {(mode === "playing" || mode === "paused") && <div className={styles.aimGuide} aria-hidden="true">
+              <span>Drop at center</span>
+              <div className={styles.track}>
+                <span className={styles.zone} style={{ width: `${100 * targetSize / FLIGHT_LIMIT}%` }} />
+                <span className={styles.marker} ref={marker} />
+              </div>
+            </div>}
             {mode === "playing" && <button type="button" className={styles.hitArea} aria-label="Drop slab on tower" onClick={drop} />}
           </div>
           <div className={styles.controls}>
@@ -197,9 +203,10 @@ export function StackTheSlabs() {
               {mode === "playing" && <button type="button" data-secondary className={styles.secondary} onClick={pause}><Pause size={15} /> Pause</button>}
               {mode === "paused" && <button type="button" data-secondary className={styles.secondary} onClick={start}><RotateCcw size={15} /> New game</button>}
             </div>
-            <p className={styles.hint}>{storageAvailable
-              ? "Tap the board or press Space to drop."
-              : "Browser storage unavailable. Progress lasts for this visit."}</p>
+            <p className={styles.hint}>{mode === "over"
+              ? floor > 0 ? "Drag up or down to inspect. Use ↑ and ↓ on the tower with a keyboard." : "Play again to build your first floor."
+              : "Tap or press Space when the marker reaches the center."}</p>
+            {!storageAvailable && <p className={styles.hint}>Browser storage unavailable. Progress lasts for this visit.</p>}
           </div>
         </div>
       </div>

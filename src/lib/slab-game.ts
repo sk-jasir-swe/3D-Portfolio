@@ -11,6 +11,7 @@ export interface SlabSave {
 }
 
 export const BASE: Slab = { x: 0, z: 0, width: 2, depth: 2 };
+export const FLIGHT_LIMIT = 2.35;
 export const SAVE_KEY = "portfolio.stack-the-slabs.v1";
 
 export function movingSlab(top: Slab, floor: number, offset: number): Slab {
@@ -43,7 +44,7 @@ export function landSlab(top: Slab, floor: number, offset: number) {
 export function flightOffset(floor: number, seconds: number) {
   // A triangle wave keeps the slab moving at a constant speed in both directions.
   const phase = (seconds * Math.min(0.33 + floor * 0.009, 0.65)) % 1;
-  return (1 - 4 * Math.abs(phase - 0.5)) * 2.35;
+  return (1 - 4 * Math.abs(phase - 0.5)) * FLIGHT_LIMIT;
 }
 
 function validSlab(value: unknown): value is Slab {

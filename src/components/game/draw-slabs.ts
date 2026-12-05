@@ -1,6 +1,7 @@
-import { BASE, type Slab } from "@/lib/slab-game";
+import { BASE, landSlab, type Slab } from "@/lib/slab-game";
 
-const STEP = 0.26;
+export const STEP = 0.26;
+const DEPTH = 0.47;
 const STEEL = ["#c5d1df", "#65738b", "#4a566d", "#303b4d", "#77849a"];
 const GLASS = ["#b4e6e7", "#76acb5", "#3d6f78", "#294956", "#99d6d9"];
 const LIME = ["#e2ff97", "#b1ed42", "#739d31", "#456323", "#e3ffb1"];
@@ -12,18 +13,50 @@ export interface LandingEffect {
   at: number;
 }
 
+export function sizeSlabCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+  const { width, height } = canvas.getBoundingClientRect();
+  if (width && height) {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_000_000 / (width * height)));
+    const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
+  }
+  return { width, height };
+}
+
+export function playCamera(width: number, height: number, floor: number) {
+  const scale = Math.min(width / 7.8, height / 5.9);
+  const baseY = height * 0.51 + (Math.max(0, floor - 1) * STEP + 0.26) * scale;
+  return { scale, baseY };
+}
+
+export function reviewCamera(width: number, height: number, floor: number, target: number | null) {
+  const topMargin = Math.min(48, height * 0.23);
+  const bottomMargin = Math.min(18, height * 0.08);
+  const centerY = (height + topMargin - bottomMargin) / 2;
+  const play = playCamera(width, height, floor);
+  // Both visible diagonal faces extend beyond the centers of the first and last floors.
+  const fullHeight = (floor + 1) * STEP + 4 * DEPTH;
+  const scale = target === null
+    ? Math.min(play.scale, (height - topMargin - bottomMargin) / fullHeight)
+    : Math.min(width / 4.6, (height - topMargin - bottomMargin) / 3.25);
+  const focus = target === null ? (floor - 1) * STEP / 2 : target * STEP;
+  return { scale, baseY: centerY + focus * scale };
+}
+
 export function drawSlabs(
   ctx: CanvasRenderingContext2D, width: number, height: number,
-  tower: Slab[], active: Slab | null, effect: LandingEffect | null, now: number
+  tower: Slab[], active: Slab | null, effect: LandingEffect | null, now: number,
+  camera = playCamera(width, height, tower.length - 1)
 ) {
   ctx.clearRect(0, 0, width, height);
-  const scale = Math.min(width / 7.8, height / 4.45);
+  const { scale, baseY } = camera;
   const cx = width / 2;
-  const ground = height / 2 + scale * 0.63;
-  const lift = Math.max(0, tower.length - 4) * STEP;
-  const floorY = ground + lift * scale;
   function project(x: number, y: number, z: number) {
-    return [cx + (x - z) * 0.84 * scale, floorY + ((x + z) * 0.32 - y) * scale];
+    return [cx + (x - z) * 0.84 * scale, baseY + ((x + z) * DEPTH - y) * scale];
   }
 
   function face(points: number[][], fill: string | CanvasGradient, edge?: string) {
@@ -41,7 +74,7 @@ export function drawSlabs(
   }
 
   // The floor grid scrolls out of sight as the camera follows a tall tower.
-  if (lift < 4) {
+  if (baseY < height + 4 * scale) {
     ctx.beginPath();
     for (let i = -8; i <= 8; i++) {
       const a = project(i, -STEP, -8), b = project(i, -STEP, 8);
@@ -53,7 +86,7 @@ export function drawSlabs(
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.save();
-    ctx.translate(cx, floorY + STEP * scale);
+    ctx.translate(cx, baseY + STEP * scale);
     ctx.scale(scale * 1.95, scale * 0.66);
     const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     shadow.addColorStop(0, "rgba(0,0,0,0.85)");
@@ -92,7 +125,9 @@ export function drawSlabs(
   }
 
   const age = effect ? (now - effect.at) / 1000 : Infinity;
-  for (let i = Math.max(0, tower.length - 22); i < tower.length; i++) {
+  const first = Math.max(0, Math.ceil(((baseY - height) / scale - 2 * DEPTH) / STEP));
+  const last = Math.min(tower.length - 1, Math.floor((baseY / scale + 2 * DEPTH + STEP) / STEP));
+  for (let i = first; i <= last; i++) {
     const flash = effect?.perfect && effect.floor === i && age < 0.38;
     slabShape(tower[i], i * STEP, flash ? LIME : i % 3 === 1 ? GLASS : STEEL);
   }
@@ -101,7 +136,43 @@ export function drawSlabs(
     slabShape(effect.cut, effect.floor * STEP - age * age * 11, STEEL);
     ctx.globalAlpha = 1;
   }
-  if (active) slabShape(active, tower.length * STEP + 0.18, LIME);
+  if (active) {
+    const floor = tower.length - 1;
+    const target = tower[floor];
+    const targetY = floor * STEP;
+    const activeY = targetY + STEP + 0.48;
+    const offset = tower.length % 2 ? active.x - target.x : active.z - target.z;
+    const landing = landSlab(target, tower.length, offset);
+    function footprint(s: Slab) {
+      const x = s.x - s.width / 2, z = s.z - s.depth / 2;
+      return [project(x, targetY, z), project(x + s.width, targetY, z),
+        project(x + s.width, targetY, z + s.depth), project(x, targetY, z + s.depth)];
+    }
+    ctx.save();
+    if (landing) face(footprint(landing.slab), "rgba(173, 244, 64, .56)");
+    const rim = footprint(target);
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fcfff1";
+    ctx.beginPath();
+    rim.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.closePath();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(218, 255, 151, .65)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const sign of [-1, 1]) {
+      const x = active.x + sign * active.width / 2;
+      const z = active.z - sign * active.depth / 2;
+      const [sx, sy] = project(x, activeY - STEP, z);
+      const [, ey] = project(x, targetY, z);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, ey);
+    }
+    ctx.stroke();
+    ctx.restore();
+    slabShape(active, activeY, LIME);
+  }
 }
 
 // A still of the game's own materials for the start screen.
