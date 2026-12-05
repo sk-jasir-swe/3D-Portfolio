@@ -138,16 +138,8 @@ function buildPersonNode(profile: ProfileRecord, projects: ProjectRecord[]) {
     "@type": "Person",
     "@id": `${SITE_URL}/#person`,
     name: profile.name,
-    alternateName: Array.from(
-      new Set([profile.name, "Sk Jasir", "skjasirswe", "Jasir"])
-    ),
+    alternateName: "skjasirswe",
     url: SITE_URL,
-    image: {
-      "@type": "ImageObject",
-      url: absoluteUrl("/opengraph-image"),
-      width: 1200,
-      height: 630,
-    },
     ...(profile.email ? { email: `mailto:${profile.email}` } : {}),
     jobTitle: profile.role || "Full-Stack Developer & Software Engineer",
     description: profile.bio || profile.tagline,
@@ -229,8 +221,8 @@ export function buildHomeJsonLd(
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         url: SITE_URL,
-        name: `${profile.name} — Official Portfolio`,
-        alternateName: ["Sk Jasir", "Sk Jasir Portfolio", "skjasirswe"],
+        name: profile.name,
+        alternateName: [`${profile.name} Portfolio`, "skjasirswe"],
         description: `Official portfolio of ${profile.name} — ${profile.role}. ${profile.tagline || profile.bio}`,
         inLanguage: "en-US",
         publisher: { "@id": `${SITE_URL}/#person` },

@@ -12,14 +12,12 @@ interface HeroStageProps {
   onHireClick: () => void;
 }
 
-const HERO_LINES = ["FULL-STACK", "& SPATIAL WEB"];
-
 export function HeroStage({
   profile,
   projectCount,
   onHireClick,
 }: HeroStageProps) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
 
   // GPU-composited scroll parallax (transform + opacity only, zero layout reflow on mount)
   useEffect(() => {
@@ -71,21 +69,17 @@ export function HeroStage({
           </span>
         </div>
 
-        <h1
+        <div
           ref={titleRef}
           className="mt-2.5 text-[var(--ink)] select-none will-change-transform"
         >
-          <span className="mb-2.5 block font-mono text-xs font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-            {profile.name} · {profile.role} Portfolio
-          </span>
-          <span className="block font-display text-[clamp(2.85rem,9.6vw,8.6rem)] font-extrabold leading-[0.88] tracking-[-0.045em] uppercase">
-            {HERO_LINES.map((line) => (
-              <span key={line} className="block py-[0.04em]">
-                {line}
-              </span>
-            ))}
-          </span>
-        </h1>
+          <h1 className="font-display text-[clamp(2.85rem,9.6vw,8.6rem)] font-extrabold leading-none tracking-[-0.045em] uppercase">
+            {profile.name}
+          </h1>
+          <p className="mt-2.5 font-mono text-sm font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            {profile.role}
+          </p>
+        </div>
       </div>
 
       {/* Center Open 3D Stage Window — lets the full-screen 3D sculpture breathe unobstructed */}

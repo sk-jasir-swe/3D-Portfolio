@@ -22,12 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
     getCachedPublishedProjects(),
   ]);
 
-  const title = `${profile.name} — ${profile.role} Portfolio | Software & 3D Web Engineer`;
+  const title = `${profile.name} — ${profile.role} Portfolio`;
   const tagline = (profile.tagline || profile.bio || "").trim();
-  const baseIntro = `Official portfolio of ${profile.name} (skjasirswe) — ${profile.role}.`;
-  const description = tagline
-    ? `${baseIntro} ${tagline}`.slice(0, 165)
-    : `${baseIntro} Building production Next.js, TypeScript, MongoDB applications and interactive Three.js WebGL experiences.`;
+  const description = [`Explore projects and engineering case studies by ${profile.name}.`, tagline]
+    .filter(Boolean)
+    .join(" ");
   const keywords = buildPortfolioKeywords(profile, projects);
   const twitterHandle = extractTwitterHandle(profile.xUrl);
 
@@ -44,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       locale: "en_US",
       url: SITE_URL,
-      siteName: `${profile.name} Portfolio`,
+      siteName: profile.name,
       title,
       description,
     },

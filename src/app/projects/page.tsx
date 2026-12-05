@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       locale: "en_US",
       url: absoluteUrl("/projects"),
-      siteName: `${profile.name} — ${profile.role}`,
+      siteName: profile.name,
       title: `${title} | ${profile.name}`,
       description,
       images: [

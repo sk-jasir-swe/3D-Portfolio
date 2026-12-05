@@ -70,12 +70,12 @@ export async function generateMetadata({
       type: "article",
       locale: "en_US",
       url: absoluteUrl(canonicalPath),
-      siteName: `${profile.name} — ${profile.role}`,
+      siteName: profile.name,
       title: `${pageTitle} | ${profile.name}`,
       description,
       publishedTime: project.createdAt,
       modifiedTime: project.updatedAt,
-      authors: [profile.name],
+      authors: [absoluteUrl("/")],
       tags: project.techStack,
     },
     twitter: {
@@ -176,7 +176,16 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
                 <span>·</span>
                 <span>{project.year}</span>
                 <span>·</span>
-                <span>By {profile.name}</span>
+                <span>
+                  By{" "}
+                  <Link
+                    href="/"
+                    rel="author"
+                    className="underline underline-offset-4 hover:text-[var(--ink)]"
+                  >
+                    {profile.name}
+                  </Link>
+                </span>
               </div>
 
               <div>

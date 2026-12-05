@@ -24,8 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const DEFAULT_TITLE =
-  "Sk Jasir — Full-Stack Developer Portfolio | Software & 3D Web Engineer";
+const DEFAULT_TITLE = "Sk Jasir — Full-Stack Developer Portfolio";
 const DEFAULT_DESCRIPTION =
   "Official portfolio of Sk Jasir (skjasirswe) — Full-Stack Developer & Software Engineer building production Next.js, TypeScript, MongoDB web applications and interactive Three.js / WebGL experiences.";
 
@@ -88,7 +87,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: SITE_URL,
-    siteName: "Sk Jasir Portfolio",
+    siteName: "Sk Jasir",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
   },
@@ -96,7 +95,6 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
-    creator: "@skjasir",
   },
   robots: {
     index: true,
