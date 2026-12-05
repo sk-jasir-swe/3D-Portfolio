@@ -25,6 +25,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
   spatialWorldState,
   triggerSpatialShockwave,
@@ -97,10 +98,7 @@ const SLABS = [
   },
 ];
 
-/**
- * Generates an instant (<1ms) procedural studio softbox equirectangular reflection texture,
- * avoiding heavy 6-pass CubeCamera / PMREM startup stalls while keeping crisp metallic & glass highlights.
- */
+// Local studio lighting for reflections on the glass and metal.
 function createStudioEnvTexture(theme: SpatialTheme): CanvasTexture {
   const width = 256;
   const height = 128;
@@ -169,6 +167,15 @@ function createStudioEnvTexture(theme: SpatialTheme): CanvasTexture {
     rimGlow.addColorStop(1, "rgba(221, 230, 255, 0)");
     ctx.fillStyle = rimGlow;
     ctx.fillRect(0, 0, width, height);
+
+    // A tall softbox gives the beveled edges a neutral reflection in either theme.
+    const strip = ctx.createLinearGradient(width * 0.64, 0, width * 0.76, 0);
+    strip.addColorStop(0, "rgba(255,255,255,0)");
+    strip.addColorStop(0.2, "rgba(245,248,255,0.9)");
+    strip.addColorStop(0.8, "rgba(245,248,255,0.9)");
+    strip.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = strip;
+    ctx.fillRect(width * 0.64, height * 0.18, width * 0.12, height * 0.62);
   }
 
   const texture = new CanvasTexture(canvas);
@@ -200,18 +207,16 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    const isNarrowViewport = window.innerWidth < 768;
     const lowCoreDevice =
       typeof navigator.hardwareConcurrency === "number" &&
       navigator.hardwareConcurrency <= 4;
-    const compactQuality = isNarrowViewport || lowCoreDevice;
 
     let renderer: WebGLRenderer;
     try {
       renderer = new WebGLRenderer({
-        antialias: !compactQuality,
+        antialias: true,
         alpha: false,
-        powerPreference: compactQuality ? "default" : "high-performance",
+        powerPreference: lowCoreDevice ? "default" : "high-performance",
         stencil: false,
         failIfMajorPerformanceCaveat: true,
       });
@@ -220,9 +225,6 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       return;
     }
 
-    const dprCap = compactQuality ? 1 : 1.5;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
-    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, false);
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
 
@@ -238,17 +240,23 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     const fog = new Fog("#050608", 6.5, 22);
     scene.fog = fog;
 
-    let envTexture: CanvasTexture | null = createStudioEnvTexture(themeRef.current);
-    scene.environment = envTexture;
+    let envTexture: CanvasTexture | null = null;
 
-    const camera = new PerspectiveCamera(
-      44,
-      (container.clientWidth || window.innerWidth) /
-        Math.max(container.clientHeight || window.innerHeight, 1),
-      0.1,
-      60
-    );
-    camera.position.set(0.3, 1.55, 6.8);
+    const camera = new PerspectiveCamera(44, 1, 0.1, 60);
+    const sizeViewport = () => {
+      const width = Math.max(container.clientWidth, 1);
+      const height = Math.max(container.clientHeight, 1);
+      const isHandset = Math.min(width, height) < 768;
+      // Use the extra pixels for fine edges while bounding the mobile GPU workload.
+      const dprCap = isHandset
+        ? Math.min(2, Math.sqrt(1_500_000 / (width * height)))
+        : 1.5;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, dprCap);
+      renderer.setDrawingBufferSize(width, height, pixelRatio);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+    sizeViewport();
 
     // Lights
     const ambientLight = new AmbientLight("#ffffff", 0.38);
@@ -266,10 +274,10 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     accentLight.position.set(0, 2, 3);
     scene.add(accentLight);
 
-    // Adaptive kinetic pillar grid (fills identical visual expanse with less CPU/GPU work on mobile)
-    const gridSize = compactQuality ? 14 : 20;
-    const spacing = compactQuality ? 0.96 : 0.72;
-    const pillarScaleXZ = compactQuality ? 0.68 : 0.52;
+    // One instanced draw keeps the same fine grid at every viewport size.
+    const gridSize = 20;
+    const spacing = 0.72;
+    const pillarScaleXZ = 0.52;
     const pillarCount = gridSize * gridSize;
 
     const coords: PillarCoord[] = new Array(pillarCount);
@@ -288,7 +296,8 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       }
     }
 
-    const pillarGeom = new BoxGeometry(1, 1, 1);
+    const pillarGeom = new RoundedBoxGeometry(1, 1, 1, 1, 0.045);
+    const pillarWireGeom = new BoxGeometry(1, 1, 1);
     const pillarMat = new MeshStandardMaterial({
       metalness: 0.78,
       roughness: 0.24,
@@ -300,6 +309,8 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
 
     // Articulated Monolith Cluster
     const clusterGroup = new Group();
+    const restAngle = -0.42;
+    clusterGroup.rotation.y = restAngle;
     clusterGroup.position.set(0, 0.65, 0);
     scene.add(clusterGroup);
 
@@ -349,11 +360,13 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     });
 
     const slabGeometries: BoxGeometry[] = [];
+    const slabWireGeometries: BoxGeometry[] = [];
     const slabMeshes: Mesh[] = [];
     for (let i = 0; i < SLABS.length; i++) {
       const s = SLABS[i];
-      const geom = new BoxGeometry(s.size[0], s.size[1], s.size[2]);
+      const geom = new RoundedBoxGeometry(...s.size, 2, 0.03);
       slabGeometries.push(geom);
+      slabWireGeometries.push(new BoxGeometry(...s.size));
       const mesh = new Mesh(geom, s.glass ? glassMat : metalMat);
       mesh.position.set(s.pos[0], s.pos[1], s.pos[2]);
       mesh.rotation.set(s.rot[0], s.rot[1], s.rot[2]);
@@ -380,6 +393,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       fillLight.color.set(isDark ? "#8AA4FF" : "#D6D2C8");
 
       pillarMat.wireframe = isBlueprint;
+      pillarMesh.geometry = isBlueprint ? pillarWireGeom : pillarGeom;
       pillarMat.metalness = isBlueprint ? 0.25 : isDark ? 0.78 : 0.35;
       pillarMat.roughness = isBlueprint ? 0.4 : isDark ? 0.24 : 0.38;
 
@@ -387,7 +401,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
 
       glassMat.color.set(isDark ? "#DDE5F2" : "#FFFFFF");
       glassMat.opacity = isDark ? 0.42 : 0.5;
-      metalMat.color.set(isDark ? "#1B202C" : "#252932");
+      metalMat.color.set(isDark ? "#687080" : "#505966");
 
       blueprintGlassMat.color.set(accentDefault);
       blueprintGlassMat.emissive.set(accentDefault);
@@ -395,6 +409,9 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
 
       for (let i = 0; i < SLABS.length; i++) {
         const slab = SLABS[i];
+        slabMeshes[i].geometry = isBlueprint
+          ? slabWireGeometries[i]
+          : slabGeometries[i];
         slabMeshes[i].material = isBlueprint
           ? slab.glass
             ? blueprintGlassMat
@@ -434,13 +451,13 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
 
     const mountTime = performance.now();
     let elapsed = 0;
-    let expandCurrent = reducedMotion ? 0 : 1.15;
+    const playIntro = !reducedMotion && camera.aspect >= 1;
+    let expandCurrent = 0;
     let lastBrandPulse = -99999;
     let brandSpinTarget = 0;
     let brandSpinCurrent = 0;
 
-    let viewportW = container.clientWidth || window.innerWidth;
-    let viewportH = container.clientHeight || window.innerHeight;
+    let snapCamera = true;
 
     const renderFrame = (nowMs: number, dt: number) => {
       elapsed += dt;
@@ -474,7 +491,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       const liveHex =
         spatialWorldState.accentHex ||
         (currentTheme === "dark" ? "#C8FF2E" : "#1847FF");
-      baseColor.set(currentTheme === "dark" ? "#11151E" : "#D3D0C7");
+      baseColor.set(currentTheme === "dark" ? "#363C48" : "#D3D0C7");
       accentColor.set(liveHex);
 
       const blueprintLift = currentMode === "blueprint" ? 0.24 : 0;
@@ -590,7 +607,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       const scroll = spatialWorldState.scrollProgress;
       const introAge = (nowMs - mountTime) / 1000;
       const introExpand =
-        !reducedMotion && introAge < 1.25
+        playIntro && introAge < 1.25
           ? Math.pow(1 - introAge / 1.25, 2.8) * 1.0
           : 0;
 
@@ -617,7 +634,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       expandCurrent = MathUtils.lerp(expandCurrent, targetExpand, dt * 5.8);
 
       const targetRotY =
-        t * 0.24 +
+        restAngle + t * 0.24 +
         spatialWorldState.pointerX * 0.65 +
         scroll * Math.PI * 1.4 +
         brandSpinCurrent;
@@ -672,7 +689,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       }
 
       // 3. Responsive 4-zone scroll camera rig
-      const aspect = viewportW / Math.max(viewportH, 1);
+      const aspect = camera.aspect;
       const isPortrait = aspect < 0.85;
       const isNarrow = aspect < 1.2;
       const distScale = isPortrait ? 1.48 : isNarrow ? 1.2 : 1.0;
@@ -721,8 +738,9 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
           : 0;
       targetCamPos.z -= brandPunch * 0.55;
 
-      camera.position.lerp(targetCamPos, dt * 3.2);
-      currentLookAt.lerp(lookAtTarget, dt * 3.8);
+      camera.position.lerp(targetCamPos, snapCamera ? 1 : dt * 3.2);
+      currentLookAt.lerp(lookAtTarget, snapCamera ? 1 : dt * 3.8);
+      snapCamera = false;
       camera.lookAt(currentLookAt);
 
       accentLight.color.set(liveHex);
@@ -776,20 +794,10 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       spatialWorldState.holding = false;
     };
 
-    let resizeTimer: number | null = null;
     const onResize = () => {
-      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => {
-        viewportW = container.clientWidth || window.innerWidth;
-        viewportH = container.clientHeight || window.innerHeight;
-        camera.aspect = viewportW / Math.max(viewportH, 1);
-        camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
-        renderer.setSize(viewportW, viewportH, false);
-        if (reducedMotion) {
-          renderFrame(performance.now(), 0.016);
-        }
-      }, 120);
+      sizeViewport();
+      snapCamera = true;
+      renderFrame(performance.now(), 0);
     };
 
     updateScroll();
@@ -801,7 +809,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     // Adaptive animation loop (pauses in background tabs; paces frames on slow GPUs)
     let rafId = 0;
     let lastTime = performance.now();
-    let minFrameInterval = compactQuality ? 33 : 0; // ~30fps on compact mobile, uncapped 60fps on desktop
+    let minFrameInterval = lowCoreDevice ? 32 : 0;
     let slowFrameStreak = 0;
 
     const loop = (now: number) => {
@@ -854,7 +862,6 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
     return () => {
       applySettingsRef.current = null;
       if (rafId) cancelAnimationFrame(rafId);
-      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       window.removeEventListener("scroll", updateScroll);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
@@ -865,6 +872,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
 
       pillarGeom.dispose();
+      pillarWireGeom.dispose();
       pillarMat.dispose();
       coreGeom.dispose();
       coreMat.dispose();
@@ -873,6 +881,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
       blueprintGlassMat.dispose();
       blueprintMetalMat.dispose();
       for (const g of slabGeometries) g.dispose();
+      for (const g of slabWireGeometries) g.dispose();
       envTexture?.dispose();
       renderer.dispose();
       if (canvasEl.parentNode === container) {
@@ -888,7 +897,7 @@ export function SpatialWorldCanvas({ theme, physicsMode }: WorldSceneProps) {
   return (
     <div
       ref={containerRef}
-      className={`pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen overflow-hidden transition-opacity duration-700 ${
+      className={`pointer-events-none fixed inset-0 z-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${
         ready ? "opacity-100" : "opacity-0"
       }`}
       aria-hidden="true"

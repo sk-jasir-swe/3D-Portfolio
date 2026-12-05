@@ -326,33 +326,6 @@ body {
     0 4px 10px -4px rgba(24, 71, 255, 0.3);
 }
 
-/* Instant zero-JS studio architectural backdrop (matches 3D world lighting) */
-.spatial-backdrop {
-  background:
-    radial-gradient(
-      ellipse 78% 58% at 50% 42%,
-      rgba(200, 255, 46, 0.1) 0%,
-      rgba(22, 27, 40, 0.68) 42%,
-      #050608 100%
-    ),
-    linear-gradient(rgba(244, 245, 247, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(244, 245, 247, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
-}
-
-[data-theme="light"] .spatial-backdrop {
-  background:
-    radial-gradient(
-      ellipse 78% 58% at 50% 42%,
-      rgba(24, 71, 255, 0.08) 0%,
-      rgba(255, 255, 255, 0.82) 45%,
-      #eceae4 100%
-    ),
-    linear-gradient(rgba(13, 15, 19, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(13, 15, 19, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
-}
-
 /* Lightweight GPU-composited UI panel/modal transitions */
 @keyframes panel-fade-in {
   from {

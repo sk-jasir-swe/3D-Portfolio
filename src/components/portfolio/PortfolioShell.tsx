@@ -89,87 +89,28 @@ export function PortfolioShell({
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  // Progressive 3D hydration: never block initial paint/LCP/hydration;
-  // load 3D immediately on any user interaction or once the browser is idle after load.
   useEffect(() => {
-    let activated = false;
-    let idleId: number | null = null;
-    let timerId: number | null = null;
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
 
-    const activate = () => {
-      if (activated) return;
-      activated = true;
+    if (!connection?.saveData) {
       setMount3D(true);
-      cleanupListeners();
-    };
-
-    const cleanupListeners = () => {
-      window.removeEventListener("pointerdown", activate);
-      window.removeEventListener("pointermove", activate);
-      window.removeEventListener("touchstart", activate);
-      window.removeEventListener("wheel", activate);
-      window.removeEventListener("scroll", activate);
-      window.removeEventListener("keydown", activate);
-      window.removeEventListener("load", scheduleIdle);
-      if (timerId !== null) window.clearTimeout(timerId);
-      if (idleId !== null && "cancelIdleCallback" in window) {
-        (
-          window as unknown as { cancelIdleCallback: (id: number) => void }
-        ).cancelIdleCallback(idleId);
-      }
-    };
-
-    const scheduleIdle = () => {
-      // Respect explicit Data Saver preference unless user interacts
-      const conn = (
-        navigator as Navigator & { connection?: { saveData?: boolean } }
-      ).connection;
-      if (conn?.saveData) return;
-
-      const isMobile = window.innerWidth < 768;
-      // Wait for initial paint, fonts, and hydration to settle cleanly
-      timerId = window.setTimeout(
-        () => {
-          if ("requestIdleCallback" in window) {
-            idleId = (
-              window as unknown as {
-                requestIdleCallback: (
-                  cb: () => void,
-                  opts?: { timeout: number }
-                ) => number;
-              }
-            ).requestIdleCallback(activate, { timeout: 2500 });
-          } else {
-            activate();
-          }
-        },
-        isMobile ? 2800 : 1400
-      );
-    };
-
-    window.addEventListener("pointerdown", activate, {
-      passive: true,
-      once: true,
-    });
-    window.addEventListener("pointermove", activate, {
-      passive: true,
-      once: true,
-    });
-    window.addEventListener("touchstart", activate, {
-      passive: true,
-      once: true,
-    });
-    window.addEventListener("wheel", activate, { passive: true, once: true });
-    window.addEventListener("scroll", activate, { passive: true, once: true });
-    window.addEventListener("keydown", activate, { once: true });
-
-    if (document.readyState === "complete") {
-      scheduleIdle();
-    } else {
-      window.addEventListener("load", scheduleIdle, { once: true });
+      return;
     }
 
-    return cleanupListeners;
+    const events = ["pointerdown", "pointermove", "touchstart", "wheel", "scroll", "keydown"];
+    const cleanup = () => {
+      for (const event of events) window.removeEventListener(event, activate);
+    };
+    const activate = () => {
+      setMount3D(true);
+      cleanup();
+    };
+    for (const event of events) {
+      window.addEventListener(event, activate, { passive: true });
+    }
+    return cleanup;
   }, []);
 
   // Only load custom desktop cursor on fine-pointer devices after first mouse move
@@ -303,11 +244,15 @@ export function PortfolioShell({
       data-theme={theme}
       className="relative min-h-screen w-full text-[var(--ink)]"
     >
-      {/* Instant zero-JS studio architectural backdrop */}
-      <div
-        aria-hidden="true"
-        className="spatial-backdrop pointer-events-none fixed inset-0 z-0"
-      />
+      <picture aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+        <source media="(orientation: portrait)" srcSet={`/world/${theme}-portrait.webp`} />
+        <img
+          src={`/world/${theme}-landscape.webp`}
+          alt=""
+          fetchPriority="high"
+          className="h-full w-full object-cover"
+        />
+      </picture>
 
       {/* Progressive Full-Viewport Interactive 3D World */}
       {mount3D && (
